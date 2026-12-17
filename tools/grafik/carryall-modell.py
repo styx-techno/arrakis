@@ -1,79 +1,87 @@
-# Carryall: unbemannter Lastenflieger der Leitstelle. Abgeleitet vom Ornithopter (ornithopter-modell.py), 1,25-mal so
-# groß, dunkles Metall, geschlossene gepanzerte Nase statt Glaskanzel, vier Triebwerke und ein breiter Greifrahmen für
-# den Ernter. Aufruf wie beim Ornithopter: python carryall-modell.py ROH_DIR MODUS [richtungen]
+# Carryall, Grafik 2 (docs/plan-grafik-2.md): unbemannter schwerer Lastenflieger der Leitstelle, frisches Design in der
+# Stimmung der Wüstenfilme, eigene Formen. Langer gepanzerter Rücken mit Sensorkopf statt Kanzel, vier
+# Triebwerksgondeln, zwei Paar große Libellenflügel (flieger.py), Seilwinden und ein breiter Greifrahmen für den Ernter.
+# Aufruf wie beim Ornithopter: python carryall-modell.py ROH_DIR MODUS [richtungen] [teil]
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import szene
-from szene import mat, box, cyl, slab, prism
+from szene import mat, box, cyl
+from stil2 import nieten, rohr, flansch, gitter, streifen
+from flieger import ell, fluegel
 
 LIFT = 0.6
-K = 1.25    # Maßstab gegenüber dem Ornithopter
-# Spannweite gut 5,5 Kacheln, mit V-Form ragen die Spitzen knapp 4 Kacheln aus der Mitte: Rumpf 9, Schatten 10 Kacheln.
-szene.start("carryall", {"vorschau": 9, "shadow": 10, "default": 9}, ("stripe",))
+K = 1.25    # Maßstab gegenüber dem Ornithopter (Flügel, Greifrahmen)
+# Spannweite gut 5,5 Kacheln, mit der V-Form ragen die Spitzen knapp 4 Kacheln aus der Mitte: Rumpf 9, Schatten 10.
+szene.start("carryall", {"vorschau": 9, "shadow": 10, "default": 9}, ("stripe",), stil=2)
+R = math.radians
 
-BODY = mat("body", (0.12, 0.11, 0.10), 0.55, 0.5)       # dunkles Metall
-BODY2 = mat("body2", (0.07, 0.065, 0.06), 0.6, 0.5)     # Rahmen und Gelenke, noch dunkler
-WING = mat("wing", (0.20, 0.18, 0.15), 0.55, 0.35)      # Flügelflächen
-STEEL = mat("steel", (0.05, 0.05, 0.05), 0.5, 0.6)
-GLOW = mat("glow", (1.0, 0.7, 0.35), 0.3, 0.0, False)
-GLOW.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1.0, 0.6, 0.25, 1)
-GLOW.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 3.0
+HULL = mat("hull", (0.17, 0.155, 0.13), 0.5, 0.45, wear=1.0, rust=0.45, dirt=1.2, panels=0.7)   # dunkles Metall
+HULL2 = mat("hull2", (0.1, 0.095, 0.085), 0.55, 0.5, wear=1.0, rust=0.5)
+SANDP = mat("sandpaint", (0.3, 0.24, 0.17), 0.6, 0.2, wear=1.0, rust=0.4)      # Sandlack auf Rücken und Gondeln
+IRON = mat("iron", (0.24, 0.235, 0.23), 0.35, 0.85, wear=0.7, rust=0.4, bare=True)
+DARK = mat("dark", (0.045, 0.04, 0.035), 0.7, 0.4, wear=0.4)
+RUST = mat("rust", (0.34, 0.17, 0.08), 0.5, 0.4, rust=0.7)
+VEIN = mat("vein", (0.1, 0.095, 0.085), 0.45, 0.6, wear=0.8, rust=0.3, sand=0.5)
+MEMBRANE = mat("membrane", (0.33, 0.29, 0.22), 0.3, 0.0, False)
+MEMBRANE.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.45
+GLOW = mat("glow", (1.0, 0.7, 0.35), 0.3, 0.0, False, emission=(1.0, 0.6, 0.25, 4.0))
+EYE = mat("eye", (1.0, 0.3, 0.1), 0.3, 0.0, False, emission=(1.0, 0.35, 0.1, 5.0))
+HAZARD = streifen("hazard", breite=0.07)
 
-
-def k(*v):
-    return tuple(x * K for x in v)
-
-
-# Rumpf: gepanzerte Nase, breite Mittelkabine (Antrieb und Seilwinden), Ausleger mit Leitwerk. Vorne = -Y.
-slab("nose", k(-0.3, 0.3, -1.6, -1.5), k(-0.42, 0.42, -1.0, -0.9), -0.15 * K, 0.22 * K, BODY, 0.05)
-slab("nosecap", k(-0.22, 0.22, -1.5, -1.0), k(-0.12, 0.12, -1.35, -1.05), 0.2 * K, 0.3 * K, BODY2, 0.04)
-slab("cabin", k(-0.5, 0.5, -1.0, 0.5), k(-0.4, 0.4, -0.9, 0.4), -0.28 * K, 0.32 * K, BODY, 0.05)
-slab("spine", k(-0.16, 0.16, -0.7, 0.45), k(-0.1, 0.1, -0.65, 0.4), 0.32 * K, 0.46 * K, BODY2, 0.02)
-slab("boom", k(-0.24, 0.24, 0.5, 1.5), k(-0.14, 0.14, 0.5, 1.45), -0.12 * K, 0.16 * K, BODY, 0.03)
+# Maße in Kacheln, vorne = -Y. Rumpf ~3,9 lang.
+# --- Sensorkopf vorne: gepanzerter Keil mit Sensorschlitz ------------------------------------------------------------------
+ell("head", (0.36, 0.5, 0.24), (0, -1.55, 0.05), HULL)
+ell("headplate", (0.3, 0.42, 0.14), (0, -1.5, 0.17), SANDP)
+box("sensorslit", (0.4, 0.04, 0.05), (0, -1.98, 0.08), EYE, 0.0, rot=(R(-20), 0, 0))
+box("sensorhood", (0.46, 0.08, 0.04), (0, -1.96, 0.14), HULL2, 0.01, rot=(R(-20), 0, 0))
 for sx in (-1, 1):
-    box(f"fin{sx}", k(0.05, 0.4, 0.34), k(sx * 0.16, 1.4, 0.26), BODY2, 0.01, rot=(0, sx * math.radians(25), 0))
-box("tailplane", k(1.0, 0.24, 0.035), k(0, 1.43, 0.05), BODY2, 0.01)
-# Vier Triebwerke, je zwei an jeder Seite, Glut am Auslass
+    cyl(f"lamp{sx}", 0.04, 0.04, (sx * 0.22, -1.88, -0.05), GLOW, rot=(R(90), 0, 0), verts=10)
+# --- Rücken: langer gepanzerter Mittelteil, Seilwinden, Lüftung ---------------------------------------------------------
+ell("spine", (0.5, 1.15, 0.32), (0, -0.35, 0.05), HULL)
+ell("spinetop", (0.34, 0.95, 0.14), (0, -0.35, 0.3), SANDP)
 for sx in (-1, 1):
-    for y in (-0.35, 0.2):
-        cyl(f"engine{sx}{y}", 0.13 * K, 0.6 * K, k(sx * 0.6, y, -0.05), BODY2, rot=(math.pi / 2, 0, 0), verts=16)
-        cyl(f"exhaust{sx}{y}", 0.09 * K, 0.04 * K, k(sx * 0.6, y + 0.31, -0.05), GLOW, rot=(math.pi / 2, 0, 0), verts=16)
-# Zwei Flügelpaare wie beim Ornithopter, Spielerfarbe an den Spitzen
+    ell(f"wingroot{sx}", (0.18, 0.75, 0.13), (sx * 0.44, -0.35, 0.24), HULL2)
+    nieten(f"spineriv{sx}", (sx * 0.47, -1.15, 0.08), (sx * 0.47, 0.4, 0.08), 12, IRON, 0.016, "x" if sx > 0 else "-x")
+gitter("spinegrill", (0.32, 0.5, 0.02), (0, -0.75, 0.43), 7, DARK, IRON)
+for sx in (-1, 1):
+    cyl(f"winch{sx}", 0.09, 0.32, (sx * 0.2, 0.05, 0.42), IRON, rot=(0, R(90), 0), verts=16)
+    cyl(f"winchdrum{sx}", 0.1, 0.18, (sx * 0.2, 0.05, 0.42), RUST, rot=(0, R(90), 0), verts=16)
+flansch("hatch", (0, -0.2, 0.445), 0.1, HULL, "z", 6, IRON)
+# --- Vier Triebwerksgondeln -----------------------------------------------------------------------------------------------
+for sx in (-1, 1):
+    for gy in (-0.85, 0.15):
+        ell(f"nacelle{sx}{gy}", (0.15, 0.4, 0.15), (sx * 0.66, gy, -0.12), SANDP)
+        cyl(f"intake{sx}{gy}", 0.11, 0.04, (sx * 0.66, gy - 0.38, -0.12), DARK, rot=(R(90), 0, 0), verts=16)
+        cyl(f"exh{sx}{gy}", 0.09, 0.04, (sx * 0.66, gy + 0.42, -0.12), GLOW, rot=(R(90), 0, 0), verts=16)
+        cyl(f"exhring{sx}{gy}", 0.105, 0.05, (sx * 0.66, gy + 0.4, -0.12), RUST, rot=(R(90), 0, 0), verts=16)
+        cyl(f"nacband{sx}{gy}", 0.155, 0.03, (sx * 0.66, gy, -0.12), HULL2, rot=(R(90), 0, 0), verts=16)
+        rohr(f"pylon{sx}{gy}", [(sx * 0.38, gy, 0.0), (sx * 0.62, gy, -0.05)], 0.04, HULL2, False)
+# --- Heck: gegliederter Ausleger mit Leitwerk -------------------------------------------------------------------------------
+for k in range(3):
+    y = 0.85 + k * 0.3
+    s = 1.0 - k * 0.2
+    ell(f"tail{k}", (0.24 * s, 0.2, 0.17 * s), (0, y, 0.0), HULL if k % 2 == 0 else HULL2)
+    cyl(f"tailring{k}", 0.24 * s + 0.01, 0.03, (0, y + 0.16, 0.0), IRON, rot=(R(90), 0, 0), verts=20)
+for sx in (-1, 1):
+    box(f"fin{sx}", (0.03, 0.32, 0.28), (sx * 0.1, 1.5, 0.15), HULL2, 0.008, rot=(0, sx * R(30), 0))
+cyl("taillight", 0.035, 0.03, (0, 1.62, 0.05), GLOW, rot=(R(90), 0, 0), verts=10)
+# --- Flügel (größer als beim Ornithopter) ----------------------------------------------------------------------------------
 ROOT_X = 0.5
-for pair, (y, span, chord, sweep) in enumerate(((-0.5, 2.2, 0.55, -0.25), (0.25, 1.9, 0.48, 0.2))):
+for pair, (y, span, chord, sweep) in enumerate(((-0.55, 2.2, 0.52, -0.28), (0.2, 1.95, 0.46, 0.22))):
     for sx in (-1, 1):
-        tip = chord * 0.45
-        outline = [(0, -chord / 2), (span, sweep - tip / 2), (span, sweep + tip / 2), (0, chord / 2)]
-        outline = [(x * K, yy * K) for x, yy in outline]
-        if sx < 0:
-            outline = [(-x, yy) for x, yy in reversed(outline)]
-        rot = (0, sx * math.radians(-7), 0)
-        loc = k(sx * ROOT_X, y, 0.22)
-        prism(f"wing{pair}{sx}", outline, -0.014, 0.014, WING, loc, rot, 0.005)
-        spar = [(0, -chord / 2), (span, sweep - tip / 2), (span, sweep - tip / 2 + 0.05), (0, -chord / 2 + 0.08)]
-        prism(f"spar{pair}{sx}", [(sx * x * K, yy * K) for x, yy in spar][::sx], -0.035, 0.035, BODY2, loc, rot, 0.005)
-        for n in range(1, 6):
-            f = n / 6
-            x = span * f
-            y0 = -chord / 2 + (sweep - tip / 2 + chord / 2) * f
-            y1 = chord / 2 + (sweep + tip / 2 - chord / 2) * f
-            rib = [(x - 0.015, y0), (x + 0.015, y0), (x + 0.015, y1), (x - 0.015, y1)]
-            prism(f"rib{pair}{sx}{n}", [(sx * xx * K, yy * K) for xx, yy in rib][::sx], -0.02, 0.02, BODY2, loc, rot, 0.0)
-        f0 = 0.72
-        s0 = [(span * f0, -chord / 2 + (sweep - tip / 2 + chord / 2) * f0),
-              (span * 0.92, -chord / 2 + (sweep - tip / 2 + chord / 2) * 0.92),
-              (span * 0.92, chord / 2 + (sweep + tip / 2 - chord / 2) * 0.92),
-              (span * f0, chord / 2 + (sweep + tip / 2 - chord / 2) * f0)]
-        prism(f"stripe{pair}{sx}", [(sx * xx * K, yy * K) for xx, yy in s0][::sx], -0.018, 0.018, WING, loc, rot, 0.0)
-        cyl(f"hinge{pair}{sx}", 0.09 * K, 0.2 * K, k(sx * ROOT_X, y, 0.22), STEEL, rot=(math.pi / 2, 0, 0), verts=12)
-# Greifrahmen unter dem Rumpf: zwei Längsträger in Ernterbreite, vier Klauen an den Ecken
+        tx, ty = fluegel(pair, sx, y, span, chord, sweep, 0.22, ROOT_X, MEMBRANE, VEIN, HULL2, IRON, k=K, queradern=10)
+        if pair == 0:
+            box(f"tip{sx}", (0.06, 0.06, 0.04),
+                (sx * (ROOT_X * K + tx * math.cos(R(7))), y * K + ty, 0.22 * K + tx * math.sin(R(7))), GLOW, 0.0)
+# --- Greifrahmen: zwei Längsträger in Ernterbreite, Querjoch, vier Klauen mit Warnfarbe --------------------------------------
 for sx in (-1, 1):
-    box(f"rail{sx}", k(0.07, 1.5, 0.07), k(sx * 0.55, -0.2, -0.34), STEEL, 0.01)
+    box(f"rail{sx}", (0.09, 1.9, 0.09), (sx * 0.69, -0.25, -0.42), IRON, 0.012)
     for sy in (-1, 1):
-        box(f"talon{sx}{sy}", k(0.06, 0.06, 0.26), k(sx * 0.55, -0.2 + sy * 0.68, -0.46), STEEL, 0.01)
-box("crossbar", k(1.2, 0.08, 0.07), k(0, -0.2, -0.3), STEEL, 0.01)
-# Positionslichter an den Flügelspitzen
-for sx in (-1, 1):
-    box(f"tip{sx}", k(0.06, 0.06, 0.04), k(sx * (ROOT_X + 2.2), -0.75, 0.5), GLOW, 0.0)
+        box(f"talon{sx}{sy}", (0.08, 0.08, 0.32), (sx * 0.69, -0.25 + sy * 0.85, -0.58), IRON, 0.012)
+        box(f"talonstripe{sx}{sy}", (0.085, 0.085, 0.1), (sx * 0.69, -0.25 + sy * 0.85, -0.5), HAZARD, 0.01)
+        rohr(f"cable{sx}{sy}", [(sx * 0.2, 0.05, 0.35), (sx * 0.5, -0.25 + sy * 0.6, -0.05), (sx * 0.69, -0.25 + sy * 0.85, -0.38)],
+             0.01, DARK, False)
+for yy in (-0.85, 0.35):
+    box(f"crossbar{yy}", (1.5, 0.08, 0.08), (0, yy, -0.38), IRON, 0.012)
 
 szene.render(lift=LIFT, pose=szene.fluegel_vorbereiten())

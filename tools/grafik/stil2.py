@@ -72,10 +72,10 @@ class _N:
 
 
 def mat(name, color, rough=0.6, metal=0.0, weather=True, wear=1.0, rust=0.5, dirt=1.0, sand=1.0, bare=False,
-        scale=1.0, emission=None, panels=0.0):
+        scale=1.0, emission=None, panels=0.0, boden=0.0):
     """Abgenutztes Metall/Lack. wear: Kantenabrieb, rust: Rost, dirt: Schmutz in Fugen, sand: Flugsand auf
     Oberseiten, bare: blankes Metall (Abrieb nur heller, kein Lack darunter), scale: Musterweite, panels: Plattengröße
-    in Kacheln für Plattenfugen auf großen Flächen (0 = keine).
+    in Kacheln für Plattenfugen auf großen Flächen (0 = keine), boden: Schmutzrand unten (dunkler bis 0,8 Kacheln Höhe).
     weather=False gibt ein glattes Material (Glas, Lampen, Zähne), emission=(r, g, b, stärke) lässt es leuchten."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -148,7 +148,7 @@ def mat(name, color, rough=0.6, metal=0.0, weather=True, wear=1.0, rust=0.5, dir
     sepn = N.new("ShaderNodeSeparateXYZ")
     N.link(geo.outputs["Normal"], sepn.inputs["Vector"])
     up = N.maprange(sepn.outputs["Z"], 0.55, 1.0)
-    n5 = N.new("ShaderNodeTexNoise", Scale=11.0 * scale, Detail=8.0, Roughness=0.7)
+    n5 = N.new("ShaderNodeTexNoise", Scale=24.0 * scale, Detail=8.0, Roughness=0.7)
     N.link(co, n5.inputs["Vector"])
     sandfac = N.math("MULTIPLY", up, N.maprange(n5.outputs["Fac"], 0.5, 0.72, 0.0, 0.8))
     sepp = N.new("ShaderNodeSeparateXYZ")
@@ -167,8 +167,12 @@ def mat(name, color, rough=0.6, metal=0.0, weather=True, wear=1.0, rust=0.5, dir
         br.inputs["Color1"].default_value = (1, 1, 1, 1)
         br.inputs["Color2"].default_value = (1, 1, 1, 1)
         br.inputs["Mortar"].default_value = (0, 0, 0, 1)
-        seam = N.math("SUBTRACT", 1.0, br.outputs["Fac"])
-        c = N.mix(c, tuple(x * 0.35 for x in color), N.math("MULTIPLY", seam, 0.6))
+        seam = br.outputs["Fac"]           # Fac = 1 in der Fuge
+        c = N.mix(c, tuple(x * 0.3 for x in color), N.math("MULTIPLY", seam, 0.8))
+    if boden:
+        zf = N.maprange(sepp.outputs["Z"], 0.25, 0.85, boden, 0.0)
+        zf = N.math("MULTIPLY", zf, N.maprange(grunge, 0.3, 0.7, 0.6, 1.0))
+        c = N.mix(c, (0.16, 0.12, 0.08), zf)
     N.link(c, bsdf.inputs["Base Color"])
     # Rauheit und Metall folgen den Masken
     r = N.math("ADD", rough, N.math("MULTIPLY", rustfac, 0.35))
@@ -184,7 +188,7 @@ def mat(name, color, rough=0.6, metal=0.0, weather=True, wear=1.0, rust=0.5, dir
     bump = N.new("ShaderNodeBump", Strength=0.12, Distance=0.01)
     height = N.math("ADD", n6.outputs["Fac"], N.math("MULTIPLY", rustfac, 0.5))
     if seam is not None:
-        height = N.math("SUBTRACT", height, N.math("MULTIPLY", seam, 2.0))
+        height = N.math("SUBTRACT", height, N.math("MULTIPLY", seam, 0.7))
     N.link(height, bump.inputs["Height"])
     N.link(bevel.outputs["Normal"], bump.inputs["Normal"])
     N.link(bump.outputs["Normal"], bsdf.inputs["Normal"])

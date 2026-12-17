@@ -1,252 +1,243 @@
-# Spice-Ernter, gerendert wie Factorio-Fahrzeuge (Ortho, 45 Grad, Licht von links oben). Grafik 2 (docs/plan-grafik-2.md):
-# Vanilla-Detailgrad mit Nieten, Rohren, Gittern, Tanks, offenem Spice-Bunker und abgenutzten Materialien (stil2.py).
+# Spice-Ernter, Grafik 2 (docs/plan-grafik-2.md): frisches Design in der Stimmung der Wüstenfilme, eigene Formen.
+# Ein wuchtiger, brutalistischer Kriecher: keilförmiger Panzerrumpf in sandgescheuertem Ocker auf zwei langen schweren
+# Raupen, Ansaugschlitz tief vorne, Verarbeitungsturm hinten mit Lamellen und Staubauslässen, Sichtschlitz der Kanzel in
+# der Front, Andockpunkte für den Lastenflieger oben. Gerendert wie Factorio-Fahrzeuge (Ortho, 45 Grad, Licht von links
+# oben, stil2.py).
 # Aufruf: python ernter-modell.py ROH_DIR MODUS [richtungen] [teil]  (Python mit dem Modul bpy, pip install bpy)
 # teil "anim": nur die Raupen (Rumpf als Aussparung), 4 Bilder je Richtung, Kettenglieder laufen.
-# Umgebungsvariable ARRAKIS_VARIANTE=mk2: Ernter Mk2 (Wurmzahn-Klingen am Maul, helle Panzerplatten, dritter Schlot).
+# Umgebungsvariable ARRAKIS_VARIANTE=mk2: Ernter Mk2 (Wurmzahn-Klingen am Maul, dunkle Panzerung, dritter Auslass).
 # MODUS: vorschau (mit Schatten, 7 Kacheln), base (ohne Boden), shadow (nur Schatten, 32 px je Kachel),
 #        mask (Farbmaske für die Spielerfarbe), icon (eine Schrägansicht für Symbole).
-# Namen, an denen etwas hängt: skirt*/plate* (Farbmaske), track*/fender*/wheel*/link*/cleat* (Raupen-Ebene).
+# Namen, an denen etwas hängt: band* (Farbmaske), track*/link*/cleat*/wheel* (Raupen-Ebene).
 import math, os, sys
 VARIANTE = os.environ.get("ARRAKIS_VARIANTE", "mk1")
 MK2 = VARIANTE == "mk2"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+import bmesh
 import szene
-from szene import mat, box, cyl, slab
+from szene import mat, box, cyl
 from stil2 import nieten, rohr, flansch, gitter, streifen
 
-szene.start("harvester", {"vorschau": 7, "shadow": 8, "default": 6}, ("skirt", "plate"), stil=2)
+szene.start("harvester", {"vorschau": 7, "shadow": 8, "default": 6}, ("band",), stil=2)
 R = math.radians
 
-# Materialien: dunkles warmes Metall, Bronze-Rahmen wie die Vanilla-Fahrzeuge, helle Tanks, blanker Stahl
-HULL = mat("hull", (0.11, 0.095, 0.08), 0.55, 0.35, wear=0.9, rust=0.6, panels=0.85)
-HULL2 = mat("hull2", (0.30, 0.31, 0.32) if MK2 else (0.21, 0.19, 0.16), 0.5, 0.45, wear=1.0, rust=0.35)
-FRAME = mat("frame", (0.34, 0.19, 0.10), 0.45, 0.65, wear=1.0, rust=0.6)          # Bronze/Rost-Rahmen
-TANKP = mat("tankpaint", (0.62, 0.57, 0.46), 0.5, 0.1, wear=1.0, rust=0.55)        # heller Lack (Tanks, Kanzel)
-STEEL = mat("steel", (0.30, 0.30, 0.31), 0.35, 0.85, wear=0.6, rust=0.25, bare=True)
-DARK = mat("dark", (0.06, 0.055, 0.05), 0.7, 0.4, wear=0.5, rust=0.2)
-TRACK = mat("track", (0.10, 0.095, 0.09), 0.75, 0.5, wear=0.5, rust=0.3, sand=1.4)
-LINK = mat("link", (0.20, 0.19, 0.18), 0.5, 0.8, wear=0.9, rust=0.4, bare=True, sand=1.2)
-RUBBER = mat("rubber", (0.035, 0.032, 0.03), 0.9, 0.0, wear=0.2, rust=0.0)
-HAZARD = streifen("hazard")
+# Farben: sandgescheuerter Ocker-Lack, dunkler Unterbau, rohes Eisen, wenig Rost-Orange als Akzent
+SAND = mat("sand", (0.19, 0.18, 0.175) if MK2 else (0.235, 0.185, 0.128), 0.62, 0.2, wear=0.9, rust=0.45, dirt=1.3,
+           panels=1.6, boden=0.7)
+SAND2 = mat("sand2", (0.14, 0.13, 0.125) if MK2 else (0.18, 0.14, 0.098), 0.6, 0.25, wear=1.0, rust=0.55, dirt=1.3,
+            boden=0.6)
+DARK = mat("dark", (0.07, 0.06, 0.05), 0.7, 0.4, wear=0.5, rust=0.3)
+IRON = mat("iron", (0.22, 0.21, 0.2), 0.4, 0.85, wear=0.7, rust=0.5, bare=True)
+TRACK = mat("track", (0.12, 0.11, 0.1), 0.75, 0.6, wear=0.4, rust=0.4, sand=1.6)
+LINK = mat("link", (0.24, 0.22, 0.2), 0.45, 0.85, wear=1.0, rust=0.5, bare=True, sand=1.3)
+RUST = mat("rust", (0.36, 0.17, 0.07), 0.55, 0.3, wear=0.8, rust=0.8)
+BAND = mat("bandpaint", (0.55, 0.5, 0.42), 0.55, 0.1, wear=1.0, rust=0.3)   # unter der Spielerfarbe
+HAZARD = streifen("hazard", a=(0.62, 0.45, 0.08), breite=0.09)
+GLASS = mat("glass", (0.03, 0.05, 0.06), 0.05, 0.4, False)
+LAMP = mat("lamp", (1.0, 0.85, 0.55), 0.3, 0.0, False, emission=(1.0, 0.78, 0.45, 6.0))
+RED = mat("red", (0.8, 0.1, 0.05), 0.3, 0.0, False, emission=(1.0, 0.12, 0.05, 3.0))
+MAW = mat("maw", (0.012, 0.01, 0.008), 0.95, 0.0, False)
 IVORY = mat("ivory", (0.80, 0.76, 0.64), 0.3, 0.0, False)
-GLASS = mat("glass", (0.05, 0.08, 0.09), 0.05, 0.3, False)
-LAMP = mat("lamp", (1.0, 0.85, 0.5), 0.3, 0.0, False, emission=(1.0, 0.75, 0.35, 5.0))
-RED = mat("red", (0.8, 0.1, 0.05), 0.3, 0.0, False, emission=(1.0, 0.1, 0.05, 3.0))
-MAW = mat("maw", (0.015, 0.012, 0.01), 0.95, 0.0, False)
-SPICE = mat("spice", (0.30, 0.14, 0.055), 0.95, 0.0, wear=0.0, rust=0.0, dirt=0.8, sand=0.0, scale=3.0)
+DUST = mat("dustsand", (0.55, 0.43, 0.29), 0.95, 0.0, wear=0.0, rust=0.0, dirt=0.4, sand=0.0)
 
-# Maße in Kacheln (1 Kachel = 1 m). Vorne = -Y (Factorio-Norden). Breit und flach: 2,4 x 3,2.
-L, W = 3.2, 2.4
+L, W = 3.2, 2.4          # Grundfläche in Kacheln, vorne = -Y
 
-# --- Raupen: vier Laufwerke an den Ecken ----------------------------------------------------------------------------
+
+def profil(name, pts, x0, x1, material, bevel=0.03):
+    """Seitenprofil pts = [(y, z), ...] von x0 bis x1 quer ausgezogen (Rumpf, Raupen, Turm)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x0, y, z)) for y, z in pts]
+    hi = [bm.verts.new((x1, y, z)) for y, z in pts]
+    bm.faces.new(lo)
+    bm.faces.new(list(reversed(hi)))
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], hi[i], hi[j], lo[j]))
+    # Normalen nach außen (der Kantenabrieb braucht sie)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    szene.scene.collection.objects.link(o)
+    return szene.finish(o, material, bevel)
+
+
+def keil(name, innen, aussen, x0, x1, material, bevel=0.03):
+    """Wie profil, aber mit zwei verschiedenen Profilen innen (x0) und außen (x1) gleicher Punktzahl: Schultern und
+    Flanken werden schräg (Seitenpanzer, die nach außen abfallen)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x0, y, z)) for y, z in innen]
+    hi = [bm.verts.new((x1, y, z)) for y, z in aussen]
+    bm.faces.new(lo)
+    bm.faces.new(list(reversed(hi)))
+    n = len(innen)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], hi[i], hi[j], lo[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    szene.scene.collection.objects.link(o)
+    return szene.finish(o, material, bevel)
+
+
+def tafel(name, p0, p1, breite, x, material, dicke=0.03, bevel=0.008, seite=1):
+    """Platte auf einer Fläche zwischen den Profilpunkten p0 und p1 (y, z), bei x, quer breite, nach außen dicke."""
+    (y0, z0), (y1, z1) = p0, p1
+    ln = math.hypot(y1 - y0, z1 - z0)
+    ang = math.atan2(z1 - z0, y1 - y0)
+    ny, nz = -math.sin(ang) * seite, math.cos(ang) * seite
+    c = ((y0 + y1) / 2 + ny * dicke / 2, (z0 + z1) / 2 + nz * dicke / 2)
+    return box(name, (breite, ln, dicke), (x, c[0], c[1]), material, bevel, rot=(ang, 0, 0))
+
+
+# --- Raupen: zwei lange schwere Laufwerke, je Seite eins ---------------------------------------------------------------
+TX = W / 2 - 0.29           # Mitte der Raupe
+TW = 0.56                   # Breite
+TL = 1.5                    # halbe Länge
+TRACK_PROFILE = [(-TL, 0.18), (-TL + 0.12, 0.0), (TL - 0.12, 0.0), (TL, 0.18), (TL - 0.08, 0.44), (-TL + 0.08, 0.44)]
 TRACKS = []
 for sx in (-1, 1):
+    x = sx * TX
+    profil(f"track{sx}", TRACK_PROFILE, x - TW / 2, x + TW / 2, TRACK, 0.05)
+    for k in range(7):
+        yy = -TL + 0.22 + k * (2 * TL - 0.44) / 6
+        r = 0.17 if k in (0, 6) else 0.13
+        cyl(f"wheel{sx}{k}", r, 0.05, (x + sx * (TW / 2 + 0.01), yy, 0.2), IRON, rot=(0, R(90), 0), verts=18)
+        cyl(f"wheelhub{sx}{k}", r * 0.4, 0.07, (x + sx * (TW / 2 + 0.015), yy, 0.2), DARK, rot=(0, R(90), 0), verts=10)
+    TRACKS.append((sx, x))
+
+# --- Rumpf: Keil mit flachem Deck, schwere Seitenpanzer über den Raupen --------------------------------------------------
+# Seitenprofil (y, z): Ansauglippe vorne unten, lange Frontschräge, Deck, Heck
+HULL = [(-1.48, 0.42), (-1.62, 0.56), (-1.05, 1.12), (0.42, 1.18), (1.55, 1.14), (1.6, 0.5), (1.45, 0.36)]
+profil("hull", HULL, -0.72, 0.72, SAND, 0.04)
+for sx in (-1, 1):
+    # innen hoch, außen tiefer und kürzer: Schulter fällt nach außen ab
+    SIDE_IN = [(-1.52, 0.5), (-1.6, 0.64), (-1.05, 1.08), (1.5, 1.08), (1.58, 0.56), (1.5, 0.46)]
+    SIDE_OUT = [(-1.46, 0.5), (-1.5, 0.6), (-1.08, 0.84), (1.44, 0.84), (1.52, 0.56), (1.44, 0.46)]
+    keil(f"sidearmor{sx}", SIDE_IN, SIDE_OUT, sx * 0.7, sx * (W / 2 + 0.02), SAND, 0.035)
+    # senkrechte Stützrippen an den Flanken
+    for k, yy in enumerate((-0.9, -0.15, 0.6, 1.3)):
+        box(f"buttress{sx}{k}", (0.07, 0.12, 0.36), (sx * (W / 2 + 0.045), yy, 0.66), SAND2, 0.015)
+    # Fugen quer über die Seitenpanzer (Plattenteilung) und eine Nietleiste
+    nieten(f"siderivet{sx}", (sx * (W / 2 + 0.025), -1.0, 0.8), (sx * (W / 2 + 0.025), 1.35, 0.8), 18, IRON, 0.016,
+           "x" if sx > 0 else "-x")
+    # Spielerfarbe: breites Band an der Außenwand der Seitenpanzer
+    box(f"band{sx}", (0.012, 2.4, 0.12), (sx * (W / 2 + 0.026), 0.2, 0.66), BAND, 0.004)
+    # Kantenschutz unten (Eisenleiste) und Staubschürze
+    box(f"sideguard{sx}", (0.05, 3.0, 0.06), (sx * (W / 2 + 0.01), 0.0, 0.5), IRON, 0.01)
+    box(f"dustskirt{sx}", (0.03, 2.9, 0.18), (sx * (W / 2 + 0.035), 0.0, 0.38), DARK, 0.006)
+
+# --- Front: Ansaugschlitz mit Schneidkante, Frontschräge mit Panzerplatten und Sichtschlitz --------------------------------
+box("maw", (1.9, 0.2, 0.22), (0, -1.55, 0.3), MAW, 0.0)
+box("mawlip", (2.1, 0.12, 0.05), (0, -1.6, 0.42), IRON, 0.012, rot=(R(-25), 0, 0))
+box("mawlipstripe", (1.8, 0.05, 0.03), (0, -1.63, 0.45), HAZARD, 0.004, rot=(R(-25), 0, 0))
+box("blade", (2.1, 0.18, 0.04), (0, -1.6, 0.18), IRON, 0.01, rot=(R(18), 0, 0))
+for k in range(11):
+    box(f"tooth{k}", (0.06, 0.14, 0.05), (-0.9 + k * 0.18, -1.7, 0.17), IRON, 0.008, rot=(R(18), 0, 0))
+# Platten auf der Frontschräge (zwischen den HULL-Punkten (-1.62, 0.56) und (-1.05, 1.12))
+FA, FB = (-1.6, 0.58), (-1.07, 1.1)
+for k, xx in enumerate((-0.48, 0.0, 0.48)):
+    tafel(f"glacis{k}", FA, FB, 0.44, xx, SAND2, 0.035)
+# Sichtschlitz der Kanzel oben in der Frontschräge, links, mit Lampen darüber
+tafel("visorframe", (-1.22, 0.95), (-1.1, 1.07), 0.62, -0.36, DARK, 0.055)
+tafel("visor", (-1.205, 0.965), (-1.115, 1.055), 0.56, -0.36, GLASS, 0.06)
+for k in range(4):
+    tafel(f"visorbar{k}", (-1.21, 0.96), (-1.11, 1.06), 0.015, -0.6 + k * 0.16, IRON, 0.065, 0.0)
+for k in range(3):
+    cyl(f"headlamp{k}", 0.035, 0.04, (-0.55 + k * 0.1, -1.04, 1.15), LAMP, rot=(R(-60), 0, 0), verts=10)
+for sx in (-1, 1):
+    box(f"floodhouse{sx}", (0.16, 0.08, 0.1), (sx * 0.92, -1.27, 0.98), DARK, 0.012, rot=(R(-40), 0, 0))
+    box(f"flood{sx}", (0.12, 0.02, 0.06), (sx * 0.92, -1.315, 0.97), LAMP, 0.0, rot=(R(-40), 0, 0))
+    # Hydraulikzylinder, die die Schneidkante halten
+    rohr(f"bladearm{sx}", [(sx * 0.85, -1.5, 0.25), (sx * 0.85, -1.25, 0.62)], 0.035, IRON, False)
+    cyl(f"bladearmc{sx}", 0.05, 0.2, (sx * 0.85, -1.3, 0.55), RUST, rot=(R(-35), 0, 0), verts=12)
+
+# --- Deck: Andockpunkte für den Lastenflieger, Lüftungsgitter, Luke, Antennen ----------------------------------------------
+for sx in (-1, 1):
     for sy in (-1, 1):
-        x = sx * (W / 2 - 0.25)
-        y = sy * 0.85
-        slab(f"track{sx}{sy}", (x - 0.25, x + 0.25, y - 0.64, y + 0.64), (x - 0.25, x + 0.25, y - 0.52, y + 0.52),
-             0.0, 0.42, TRACK, 0.07)
-        # Lauf- und Leiträder an der Außenseite
-        for k, (yy, r) in enumerate(((-0.48, 0.17), (-0.16, 0.12), (0.16, 0.12), (0.48, 0.17))):
-            cyl(f"wheel{sx}{sy}{k}", r, 0.06, (x + sx * 0.255, y + yy, 0.21), STEEL, rot=(0, R(90), 0), verts=16)
-            cyl(f"wheelhub{sx}{sy}{k}", r * 0.35, 0.08, (x + sx * 0.26, y + yy, 0.21), FRAME, rot=(0, R(90), 0), verts=10)
-        # Kotflügel mit Bronze-Kante
-        box(f"fender{sx}{sy}", (0.56, 1.32, 0.05), (x, y, 0.47), HULL2, 0.015)
-        box(f"fenderlip{sx}{sy}", (0.04, 1.32, 0.09), (x + sx * 0.28, y, 0.44), FRAME, 0.01)
-        TRACKS.append((sx, sy, x, y))
+        px, py = sx * 0.5, 0.1 + sy * 0.75
+        box(f"dock{sx}{sy}", (0.2, 0.2, 0.08), (px, py, 1.21), IRON, 0.02)
+        box(f"dockstripe{sx}{sy}", (0.22, 0.04, 0.085), (px, py - 0.06, 1.215), HAZARD, 0.005)
+        cyl(f"dockeye{sx}{sy}", 0.05, 0.06, (px, py + 0.02, 1.27), DARK, verts=12)
+gitter("deckgrill", (0.6, 0.55, 0.025), (0, -0.55, 1.15), 8, DARK, IRON)
+flansch("hatch", (0.42, -0.1, 1.19), 0.16, SAND2, "z", 8, IRON)
+flansch("hatch2", (-0.42, 0.25, 1.19), 0.12, SAND2, "z", 6, IRON)
+nieten("deckriv1", (-0.65, -0.95, 1.16), (0.65, -0.95, 1.16), 12, IRON, 0.015)
+nieten("deckriv2", (-0.65, 0.55, 1.19), (0.65, 0.55, 1.19), 12, IRON, 0.015)
+cyl("mast", 0.015, 0.6, (-0.6, -0.75, 1.45), IRON, verts=6)
+cyl("masttip", 0.03, 0.03, (-0.6, -0.75, 1.76), RED, verts=8)
+cyl("mast2", 0.01, 0.35, (-0.5, -0.78, 1.32), IRON, verts=6)
+box("sensor", (0.14, 0.1, 0.07), (0.62, -0.85, 1.2), DARK, 0.01)
+box("sensoreye", (0.08, 0.02, 0.03), (0.62, -0.905, 1.205), LAMP, 0.0)
 
-# --- Rumpf ---------------------------------------------------------------------------------------------------------
-# Fahrgestell unten, darüber der breite flache Keil
-box("chassis", (1.55, 2.9, 0.3), (0, 0.05, 0.42), DARK, 0.03)
-slab("hull", (-W / 2 + 0.05, W / 2 - 0.05, -L / 2 + 0.35, L / 2 - 0.1), (-W / 2 + 0.33, W / 2 - 0.33, -L / 2 + 0.9, L / 2 - 0.3),
-     0.5, 1.12, HULL, 0.035)
-# Seitenschürzen (Spielerfarbe), schräg über den Raupen, mit Nietreihen und Teilungsfugen
-SLOPE = math.atan2(0.18, 0.4)
+# --- Verarbeitungsturm hinten: Block mit Lamellen, Staubauslässe, Rohre zum Deck --------------------------------------------
+TY0, TY1 = 0.62, 1.5
+profil("tower", [(TY0, 1.15), (TY0 + 0.1, 1.62), (TY1 - 0.05, 1.66), (TY1, 1.12)], -0.62, 0.62, SAND, 0.03)
+box("towercap", (1.28, TY1 - TY0 - 0.1, 0.05), (0, (TY0 + TY1) / 2 + 0.03, 1.665), SAND2, 0.012)
 for sx in (-1, 1):
-    slab(f"skirt{sx}", (sx * (W / 2 - 0.02) - 0.03, sx * (W / 2 - 0.02) + 0.03, -L / 2 + 0.45, L / 2 - 0.15),
-         (sx * (W / 2 - 0.2) - 0.03, sx * (W / 2 - 0.2) + 0.03, -L / 2 + 0.6, L / 2 - 0.25), 0.55, 0.95, HULL2, 0.012)
-    for z, xo in ((0.6, W / 2 + 0.005), (0.9, W / 2 - 0.15)):
-        nieten(f"skirtriv{sx}{z}", (sx * xo, -L / 2 + 0.62, z), (sx * xo, L / 2 - 0.3, z), 16, STEEL, 0.018,
-               "x" if sx > 0 else "-x")
-    for k in range(1, 4):
-        yy = -L / 2 + 0.45 + k * (L - 0.6) / 4
-        box(f"skirtseam{sx}{k}", (0.07, 0.018, 0.42), (sx * (W / 2 - 0.1), yy, 0.75), DARK, 0.0, rot=(0, -sx * SLOPE, 0))
-    # aufgesetzte Panzerplatten (Spielerfarbe) zwischen den Fugen, mit Querrippe
-    for k in range(4):
-        yy = -L / 2 + 0.45 + (k + 0.5) * (L - 0.6) / 4
-        box(f"skirtpanel{sx}{k}", (0.03, (L - 0.6) / 4 - 0.1, 0.26), (sx * (W / 2 - 0.08), yy, 0.75), HULL2, 0.008,
-            rot=(0, -sx * SLOPE, 0))
-        box(f"skirtrib{sx}{k}", (0.05, (L - 0.6) / 4 - 0.14, 0.035), (sx * (W / 2 - 0.06), yy, 0.75), FRAME, 0.006,
-            rot=(0, -sx * SLOPE, 0))
-
-# Aufgeschraubte Deckplatten vorne und hinten auf dem Rumpf, mit Nieten
-for k, (y0, y1) in enumerate(((-L / 2 + 0.95, -0.55), (0.62, L / 2 - 0.35))):
-    for sx in (-1, 1):
-        box(f"deckplate{k}{sx}", (0.66, y1 - y0 - 0.06, 0.025), (sx * 0.36, (y0 + y1) / 2, 1.13), HULL2, 0.008)
-        nieten(f"deckriv{k}{sx}", (sx * 0.36 - 0.3, y0 + 0.06, 1.145), (sx * 0.36 + 0.3, y0 + 0.06, 1.145), 6, STEEL, 0.014)
-
-# --- Ansaugmaul vorne: Schneckenwalze unter einer Haube mit Warnstreifen -----------------------------------------------
-slab("lip", (-W / 2 + 0.22, W / 2 - 0.22, -L / 2 + 0.02, -L / 2 + 0.42), (-W / 2 + 0.28, W / 2 - 0.28, -L / 2 + 0.22, -L / 2 + 0.47),
-     0.36, 0.52, HULL2, 0.02)
-box("lipstripe", (W - 0.5, 0.05, 0.08), (0, -L / 2 + 0.06, 0.4), HAZARD, 0.005, rot=(R(-30), 0, 0))
-box("maw", (W - 0.55, 0.16, 0.24), (0, -L / 2 + 0.22, 0.22), MAW, 0.0)
-cyl("auger", 0.11, W - 0.65, (0, -L / 2 + 0.17, 0.2), STEEL, rot=(0, R(90), 0), verts=16)
-for k in range(14):
-    xx = -0.82 + k * 0.126
-    a = k * 0.9
-    box(f"augerblade{k}", (0.025, 0.05, 0.26), (xx, -L / 2 + 0.17, 0.2), FRAME, 0.004, rot=(a, 0, 0))
-for k in range(9):
-    box(f"tooth{k}", (0.07, 0.17, 0.07), (-0.8 + k * 0.2, -L / 2 + 0.03, 0.1), STEEL, 0.01, rot=(R(-12), 0, 0))
+    for k in range(6):
+        box(f"louver{sx}{k}", (0.03, 0.7, 0.03), (sx * 0.63, (TY0 + TY1) / 2 + 0.03, 1.24 + k * 0.065), DARK, 0.0,
+            rot=(0, sx * R(35), 0))
+OUT = (-0.32, 0.32) if not MK2 else (-0.4, 0.0, 0.4)
+for k, ox in enumerate(OUT):
+    cyl(f"outlet{k}", 0.13, 0.18, (ox, 1.12, 1.74), IRON, verts=20)
+    cyl(f"outletrim{k}", 0.145, 0.04, (ox, 1.12, 1.83), RUST, verts=20)
+    cyl(f"outletin{k}", 0.1, 0.02, (ox, 1.12, 1.845), MAW, verts=16)
+    cyl(f"outletdust{k}", 0.16, 0.012, (ox, 1.12, 1.68), DUST, verts=20)     # Sandablagerung am Fuß
 for sx in (-1, 1):
-    box(f"mawcheek{sx}", (0.08, 0.5, 0.36), (sx * (W / 2 - 0.3), -L / 2 + 0.25, 0.3), FRAME, 0.015)
-    nieten(f"cheekriv{sx}", (sx * (W / 2 - 0.255), -L / 2 + 0.08, 0.42), (sx * (W / 2 - 0.255), -L / 2 + 0.44, 0.42), 4,
-           STEEL, 0.016, "x" if sx > 0 else "-x")
-
-# --- Förderkanal vom Maul die Frontschräge hinauf zum Bunker ------------------------------------------------------------
-# Frontschräge des Rumpfs: von (y = -L/2 + 0.35, z = 0.5) bis (y = -L/2 + 0.9, z = 1.12)
-CH = math.atan2(0.62, 0.55)
-UP = (math.cos(CH), math.sin(CH))           # entlang der Schräge (y, z)
-NO = (-math.sin(CH), math.cos(CH))          # Flächennormale (y, z)
-def schraege(t, h):
-    """Punkt auf der Frontschräge: t = 0 unten bis 1 oben, h Abstand über der Fläche."""
-    return (-L / 2 + 0.35 + 0.55 * t + NO[0] * h, 0.5 + 0.62 * t + NO[1] * h)
-cy, cz = schraege(0.5, 0.05)
-box("chute", (0.38, 0.8, 0.1), (0, cy, cz), FRAME, 0.015, rot=(CH, 0, 0))
-for k in range(6):
-    cy, cz = schraege(0.12 + k * 0.15, 0.105)
-    box(f"chuterib{k}", (0.42, 0.03, 0.025), (0, cy, cz), STEEL, 0.004, rot=(CH, 0, 0))
+    rohr(f"towerpipe{sx}", [(sx * 0.3, 0.05, 1.18), (sx * 0.4, 0.35, 1.3), (sx * 0.45, 0.62, 1.45)], 0.045, RUST)
+    flansch(f"towerpipeflange{sx}", (sx * 0.45, 0.63, 1.45), 0.07, IRON, "-y", 6, DARK)
+# Spielerfarbe: Band oben um den Turm
 for sx in (-1, 1):
-    cy, cz = schraege(0.5, 0.03)
-    box(f"frontplate{sx}", (0.5, 0.7, 0.025), (sx * 0.55, cy, cz), HULL2, 0.008, rot=(CH, 0, 0))
-    for t in (0.1, 0.9):
-        cy, cz = schraege(t, 0.045)
-        nieten(f"frontriv{sx}{t}", (sx * 0.55 - 0.2, cy, cz), (sx * 0.55 + 0.2, cy, cz), 5, STEEL, 0.014)
-
-# --- Kanzel vorne links: helle Kabine mit Fensterband, Lampen, Antenne --------------------------------------------------
-CX, CY = -0.48, -L / 2 + 1.12
-slab("cab", (CX - 0.34, CX + 0.34, CY - 0.26, CY + 0.3), (CX - 0.29, CX + 0.29, CY - 0.18, CY + 0.26), 1.1, 1.48, TANKP, 0.02)
-box("cabroof", (0.62, 0.48, 0.04), (CX, CY + 0.04, 1.5), HULL2, 0.01)
-box("window", (0.54, 0.03, 0.12), (CX, CY - 0.235, 1.33), GLASS, 0.0, rot=(R(-20), 0, 0))
+    box(f"bandtower{sx}", (0.012, 0.78, 0.07), (sx * 0.625, (TY0 + TY1) / 2 + 0.03, 1.57), BAND, 0.003)
+box("bandtowerback", (1.2, 0.012, 0.07), (0, TY1 + 0.002, 1.57), BAND, 0.003)
+# Heck: Rückleuchten, Leiter, Abdeckklappe mit Gitter
 for sx in (-1, 1):
-    box(f"windowside{sx}", (0.03, 0.34, 0.1), (CX + sx * 0.325, CY + 0.02, 1.33), GLASS, 0.0)
-for k in range(3):
-    box(f"wiper{k}", (0.012, 0.012, 0.1), (CX - 0.18 + k * 0.18, CY - 0.25, 1.33), DARK, 0.0, rot=(R(-20), 0, 0))
-cyl("antenna", 0.012, 0.55, (CX + 0.22, CY + 0.2, 1.75), STEEL, verts=6)
-cyl("antennatip", 0.025, 0.03, (CX + 0.22, CY + 0.2, 2.03), RED, verts=8)
-box("aircon", (0.22, 0.2, 0.08), (CX - 0.12, CY + 0.12, 1.56), STEEL, 0.01)
-gitter("aircongrill", (0.18, 0.16, 0.02), (CX - 0.12, CY + 0.12, 1.6), 5, DARK)
-for k in range(3):
-    cyl(f"rooflamp{k}", 0.035, 0.05, (CX - 0.18 + k * 0.18, CY - 0.17, 1.53), LAMP, verts=10)
-# Scheinwerfer in Gehäusen an der Front
-for sx in (-1, 1):
-    box(f"lamphouse{sx}", (0.2, 0.1, 0.12), (sx * 0.78, -L / 2 + 0.56, 0.72), DARK, 0.015, rot=(R(-35), 0, 0))
-    box(f"lamp{sx}", (0.15, 0.02, 0.07), (sx * 0.78, -L / 2 + 0.505, 0.71), LAMP, 0.0, rot=(R(-35), 0, 0))
-
-# --- Spice-Bunker in der Mitte: offener Trog mit Spice, Rippen außen ---------------------------------------------------
-BY, BL, BW = 0.05, 1.05, 0.95
-for sx in (-1, 1):
-    box(f"binwall{sx}", (0.06, BL, 0.3), (sx * BW / 2, BY, 1.27), HULL2, 0.012)
-    for k in range(5):
-        box(f"binrib{sx}{k}", (0.05, 0.04, 0.3), (sx * (BW / 2 + 0.04), BY - BL / 2 + 0.1 + k * (BL - 0.2) / 4, 1.27),
-            FRAME, 0.006)
+    box(f"taillamp{sx}", (0.12, 0.02, 0.05), (sx * 0.55, 1.56, 0.95), RED, 0.0)
+for k in range(5):
+    box(f"rearrung{k}", (0.22, 0.03, 0.025), (0.2, 1.565, 0.55 + k * 0.12), IRON, 0.0)
 for sy in (-1, 1):
-    box(f"binend{sy}", (BW + 0.06, 0.06, 0.3), (0.1 if sy < 0 else 0, BY + sy * BL / 2, 1.27), HULL2, 0.012)
-box("spicefill", (BW - 0.04, BL - 0.04, 0.05), (0, BY, 1.34), SPICE, 0.0)
-for k, (dx, dy, r) in enumerate(((-0.15, -0.1, 0.26), (0.2, 0.22, 0.2), (0.08, -0.3, 0.18))):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(dx, BY + dy, 1.35), segments=24, ring_count=12)
-    o = bpy.context.object
-    o.name = f"spicepile{k}"
-    o.scale = (1, 1, 0.28)
-    bpy.ops.object.shade_smooth()
-    o.data.materials.append(SPICE)
-    o.parent = szene.root
-# Platten in Spielerfarbe an den Bunkerwänden
-for sx in (-1, 1):
-    box(f"plate{sx}", (0.012, BL - 0.25, 0.16), (sx * (BW / 2 + 0.035), BY, 1.27), HULL2, 0.004)
-
-# --- Heck: Motorraum mit Gittern, zwei Auswurfschlote, Rohrleitungen ----------------------------------------------------
-EY = L / 2 - 0.62
-slab("engine", (-0.75, 0.75, EY - 0.3, EY + 0.38), (-0.68, 0.68, EY - 0.25, EY + 0.3), 1.1, 1.3, HULL2, 0.02)
-for sx in (-1, 1):
-    gitter(f"enggrill{sx}", (0.42, 0.5, 0.03), (sx * 0.34, EY + 0.03, 1.3), 7, DARK, STEEL)
-nieten("engriv", (-0.7, EY - 0.27, 1.3), (0.7, EY - 0.27, 1.3), 12, STEEL, 0.016)
-VENTS = (-0.45, 0.45) if not MK2 else (-0.5, 0.0, 0.5)
-for k, vx in enumerate(VENTS):
-    cyl(f"vent{k}", 0.12, 0.55, (vx, EY + 0.42, 1.5), STEEL, verts=20)
-    cyl(f"ventband{k}", 0.135, 0.05, (vx, EY + 0.42, 1.38), FRAME, verts=20)
-    cyl(f"ventband2{k}", 0.135, 0.04, (vx, EY + 0.42, 1.65), FRAME, verts=20)
-    cyl(f"ventin{k}", 0.09, 0.03, (vx, EY + 0.42, 1.775), MAW, verts=16)
-    box(f"ventcap{k}", (0.3, 0.04, 0.02), (vx, EY + 0.42, 1.82), DARK, 0.004, rot=(0, R(15), 0))
-    rohr(f"ventpipe{k}", [(vx * 0.6, EY - 0.1, 1.3), (vx * 0.8, EY + 0.15, 1.42), (vx, EY + 0.3, 1.38)], 0.04, FRAME)
-# Seitliche Tanks (Treibstoff/Wasser), helle Farbe, Spannbänder
-for sx in (-1, 1):
-    cyl(f"sidetank{sx}", 0.15, 0.85, (sx * 0.82, EY - 0.15, 1.08), TANKP, rot=(R(90), 0, 0), verts=24)
-    for k in (-1, 0, 1):
-        cyl(f"strap{sx}{k}", 0.16, 0.04, (sx * 0.82, EY - 0.15 + k * 0.3, 1.08), FRAME, rot=(R(90), 0, 0), verts=24)
-    flansch(f"tankcap{sx}", (sx * 0.82, EY - 0.15 - 0.43, 1.08), 0.09, STEEL, "-y", 6, DARK)
-
-# --- Klammerschienen für den Lastenflieger (Warnfarbe), Handläufe, Leitern ----------------------------------------------
-for sx in (-1, 1):
-    box(f"rail{sx}", (0.07, 1.6, 0.06), (sx * 0.62, 0.05, 1.18), STEEL, 0.01)
-    for sy in (-1, 1):
-        box(f"clamp{sx}{sy}", (0.15, 0.15, 0.14), (sx * 0.62, 0.05 + sy * 0.72, 1.24), HAZARD, 0.02)
-        cyl(f"clampbolt{sx}{sy}", 0.03, 0.03, (sx * 0.62, 0.05 + sy * 0.72, 1.32), STEEL, verts=8)
-# Handläufe auf dem Deck
-for sx in (-1, 1):
-    pts = [(sx * 0.86, -0.45, 1.12), (sx * 0.86, 0.75, 1.12)]
-    for k in range(4):
-        yy = -0.45 + k * 0.4
-        rohr(f"post{sx}{k}", [(sx * 0.86, yy, 1.12), (sx * 0.86, yy, 1.32)], 0.012, FRAME, False)
-    rohr(f"handrail{sx}", [(sx * 0.86, -0.45, 1.32), (sx * 0.86, 0.75, 1.32)], 0.014, FRAME, False)
-# Leitern an den Flanken
-for sx in (-1, 1):
-    for k in range(4):
-        box(f"rung{sx}{k}", (0.03, 0.22, 0.025), (sx * (W / 2 - 0.1), 0.55, 0.62 + k * 0.13), STEEL, 0.0)
-    for sy in (-1, 1):
-        box(f"rungrail{sx}{sy}", (0.03, 0.025, 0.55), (sx * (W / 2 - 0.1), 0.55 + sy * 0.11, 0.82), STEEL, 0.0)
-    box(f"flap{sx}", (0.5, 0.03, 0.32), (sx * (W / 2 - 0.25), L / 2 + 0.02, 0.2), RUBBER, 0.01)
-# Kabelbaum und Schläuche über das Deck
-rohr("cable1", [(-0.3, -0.55, 1.13), (-0.05, -0.2, 1.14), (0.55, -0.3, 1.13), (0.6, 0.6, 1.13)], 0.018, DARK)
-rohr("cable2", [(-0.5, 0.8, 1.13), (-0.3, 0.6, 1.16), (-0.6, 0.35, 1.14)], 0.022, RUBBER)
-# Rückleuchten
-for sx in (-1, 1):
-    box(f"taillamp{sx}", (0.1, 0.02, 0.05), (sx * 0.95, L / 2 - 0.12, 0.62), RED, 0.0)
+    box(f"rearrail{sy}", (0.025, 0.03, 0.6), (0.2 + sy * 0.11, 1.565, 0.8), IRON, 0.0)
+box("rearpanel", (0.6, 0.03, 0.35), (-0.3, 1.575, 0.78), SAND2, 0.008)
+gitter("reargrill", (0.5, 0.3, 0.02), (-0.3, 1.59, 0.62), 5, DARK)
 
 if MK2:
-    # Wurmzahn-Klingen vor dem Maul, Panzerplatten auf den Schürzen
-    for k in range(7):
-        box(f"blade{k}", (0.09, 0.3, 0.1), (-0.72 + k * 0.24, -L / 2 - 0.05, 0.14), IVORY, 0.02, rot=(R(-15), 0, 0))
+    # Wurmzahn-Klingen an der Schneidkante, zusätzliche Panzerplatten auf den Seiten
+    for k in range(9):
+        box(f"wormblade{k}", (0.08, 0.3, 0.08), (-0.84 + k * 0.21, -1.78, 0.16), IVORY, 0.02, rot=(R(-12), 0, 0))
     for sx in (-1, 1):
         for k in range(3):
-            box(f"skirtplate{sx}{k}", (0.05, 0.6, 0.22), (sx * (W / 2 - 0.08), -0.8 + k * 0.75, 0.78), HULL2, 0.02,
-                rot=(0, sx * R(-25), 0))
-            nieten(f"skirtplateriv{sx}{k}", (sx * (W / 2 - 0.04), -1.0 + k * 0.75, 0.86),
-                   (sx * (W / 2 - 0.04), -0.6 + k * 0.75, 0.86), 4, STEEL, 0.015, "x" if sx > 0 else "-x")
+            box(f"mk2plate{sx}{k}", (0.04, 0.7, 0.3), (sx * (W / 2 + 0.05), -0.9 + k * 0.85, 0.78), SAND2, 0.015)
 
-# --- Raupenketten: Kettenglieder außen und Stollen oben laufen (Ebene "anim") ----------------------------------------------
-STEP = 0.16
-N_LINKS = 8
+# --- Raupenketten: Glieder außen und Stollen oben laufen (Ebene "anim") ------------------------------------------------------
+STEP = 0.15
 links = []
-for sx, sy, x, y in TRACKS:
-    for row, (z, sign) in enumerate(((0.32, -1), (0.1, 1))):
-        for k in range(N_LINKS):
-            o = box(f"link{sx}{sy}{row}{k}", (0.03, 0.07, 0.12), (x + sx * 0.262, 0, z), LINK, 0.006)
-            links.append((o, y, k, sign, N_LINKS))
-    for k in range(6):
-        o = box(f"cleat{sx}{sy}{k}", (0.5, 0.05, 0.035), (x, 0, 0.43), LINK, 0.006)
-        links.append((o, y, k, -1, 6))
-for sx, sy, x, y in TRACKS:
-    for name in [f"track{sx}{sy}", f"fender{sx}{sy}", f"fenderlip{sx}{sy}"] + \
-            [f"wheel{sx}{sy}{k}" for k in range(4)] + [f"wheelhub{sx}{sy}{k}" for k in range(4)]:
+for sx, x in TRACKS:
+    nside = 20                               # 20 · 0,15 = 3,0 = ganze Länge
+    for row, (z, sign) in enumerate(((0.36, -1), (0.08, 1))):
+        for k in range(nside):
+            o = box(f"link{sx}{row}{k}", (0.03, 0.08, 0.1), (x + sx * (TW / 2 + 0.012), 0, z), LINK, 0.006)
+            links.append((o, k, sign, nside))
+    ntop = 18                                # oben 2,7 lang
+    for k in range(ntop):
+        o = box(f"cleat{sx}{k}", (TW - 0.02, 0.06, 0.035), (x, 0, 0.455), LINK, 0.006)
+        links.append((o, k, -1, ntop))
+for sx, x in TRACKS:
+    for name in [f"track{sx}"] + [f"wheel{sx}{k}" for k in range(7)] + [f"wheelhub{sx}{k}" for k in range(7)]:
         szene.WING_PARTS.append(next(o for o in szene.scene.objects if o.name == name))
 szene.WING_PARTS.extend(o for o, *_ in links)
 
 
 def raupen(f):
     off = STEP * f / szene.FLAP_FRAMES
-    for o, y, k, sign, n in links:
-        o.location.y = y - n * STEP / 2 + ((k * STEP - sign * off) % (n * STEP)) + STEP / 2
+    for o, k, sign, n in links:
+        o.location.y = -n * STEP / 2 + ((k * STEP - sign * off) % (n * STEP)) + STEP / 2
 
 
 raupen(0)
