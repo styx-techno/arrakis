@@ -254,7 +254,10 @@ def renderqualitaet(scene, mode):
 
 def verkleinern(path, ss):
     """Doppelt gerendertes Bild mit vormultipliziertem Alpha verkleinern (keine dunklen Säume) und leicht schärfen."""
-    from PIL import Image, ImageFilter
+    try:
+        from PIL import Image, ImageFilter
+    except ImportError:       # Blenders eigenes Python ohne Pillow: bau_fahrzeug.py verkleinert danach
+        return
     im = Image.open(path).convert("RGBA").convert("RGBa")
     im = im.resize((im.width // ss, im.height // ss), Image.LANCZOS)
     rgb = im.convert("RGBA")

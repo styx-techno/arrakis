@@ -74,3 +74,8 @@ Bild: `/mnt/project-files/grafik/grafik-2/probe-2.jpg`.
 
 - 17.12.: Vergleich mit Vanilla, `stil2.py`, Technik-Probe am alten Ernter, dann frische Designs für Ernter,
   Ornithopter und Carryall (Probe 1, Richtungen 1 und 3). Noch keine Blätter im Spiel ersetzt.
+- 17.12. 09:18: Max: Probe 2 „sieht wieder nach Platzhaltern aus“; er lässt die Modelle von einem lokalen Modell
+  bauen. Dafür das Übergabepaket `tools/grafik/uebergabe/` (ANLEITUNG.md, AUFGABE-LOKALES-MODELL.md,
+  `bau_fahrzeug.py` → `render_modell.py` → `pack.py` → `pruefe_blaetter.py`, Maße in `fahrzeuge.json`). Getestet mit
+  Testmodellen (.glb Flieger, .blend Raupe, 8 Richtungen): Blätter, Flügelschlag, Kettenlauf, Maske, Prüfung ok.
+  Die Modellskripte der Proben 1/2 bleiben als Beispiele im Zweig; im Spiel ist nichts ersetzt.
