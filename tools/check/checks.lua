@@ -882,6 +882,8 @@ for _, t in ipairs({"segmented-unit", "segment"}) do for n, p in pairs(raw[t] or
 end end end
 -- Phase 3j (docs/plan-3j.md 2.1): großer Wurm gleich gebaut, Lebenspunkte des mittleren Demolishers (100 000).
 local worm_sizes = {small = 30000, large = 100000}
+-- 0.16.3: Heilung ein Achtel von Vanilla (klein 40 → 5, groß 130 → 16,25 LP je Tick).
+local worm_heal = {small = 5, large = 16.25}
 for size, health in pairs(worm_sizes) do
 local head = raw["segmented-unit"]["arrakis-sandworm-" .. size]
 if head then
@@ -894,6 +896,9 @@ if head then
     end
   end
   if head.max_health ~= health then add(where .. " max_health " .. tostring(head.max_health) .. " statt " .. health) end
+  if type(head.healing_per_tick) ~= "number" or math.abs(head.healing_per_tick - worm_heal[size]) > 1e-9 then
+    add(where .. " healing_per_tick " .. tostring(head.healing_per_tick) .. " statt " .. worm_heal[size])
+  end
   for _, key in ipairs({"investigating_speed", "attacking_speed", "enraged_speed"}) do
     if type(head[key]) ~= "number" or math.abs(head[key] - 3.5 / 60) > 1e-9 then add(where .. " " .. key .. " " .. tostring(head[key]) .. " statt 3,5/60") end
   end
