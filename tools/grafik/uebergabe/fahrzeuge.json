@@ -1,0 +1,47 @@
+{
+  "_hinweis": "Maße, die die Mod erwartet (prototypes/harvester.lua, harvester-mk2.lua, ornithopter.lua, carryall.lua). Kachel = 1 Blender-Einheit. Bildbreite in Kacheln; Rumpf/Maske 64 px je Kachel (scale 0.5), Schatten 32 px je Kachel (scale 1), Raupen/Flügel 32 px je Kachel (scale 1). Wer eine Bildbreite ändert, muss die Größe im Prototyp mit ändern.",
+  "ernter": {
+    "name": "harvester",
+    "ziel": "graphics/entity/spice-harvester",
+    "symbol": ["graphics/icons/spice-harvester.png", "graphics/technology/spice-harvester.png"],
+    "art": "raupe",
+    "ursprung": "Bodenpunkt unter der Fahrzeugmitte",
+    "grundflaeche": [2.4, 3.2],
+    "kacheln": {"base": 6, "shadow": 8},
+    "lift": 0.0,
+    "blaetter": {"base": [384, 8, 64], "mask": [384, 8, 64], "shadow": [256, 8, 64], "tracks-base": [192, 16, 256]}
+  },
+  "ernter-mk2": {
+    "name": "harvester-mk2",
+    "ziel": "graphics/entity/spice-harvester-mk2",
+    "symbol": ["graphics/icons/spice-harvester-mk2.png", "graphics/technology/spice-harvester-mk2.png"],
+    "art": "raupe",
+    "ursprung": "Bodenpunkt unter der Fahrzeugmitte",
+    "grundflaeche": [2.4, 3.2],
+    "kacheln": {"base": 6, "shadow": 8},
+    "lift": 0.0,
+    "blaetter": {"base": [384, 8, 64], "mask": [384, 8, 64], "shadow": [256, 8, 64], "tracks-base": [192, 16, 256]}
+  },
+  "ornithopter": {
+    "name": "ornithopter",
+    "ziel": "graphics/entity/ornithopter",
+    "symbol": ["graphics/icons/ornithopter.png", "graphics/technology/ornithopter.png"],
+    "art": "flieger",
+    "ursprung": "Rumpfmitte (Greifklauen 0,6 Kacheln darunter, dort hängt der Ernter)",
+    "grundflaeche": [0.8, 3.0],
+    "kacheln": {"base": 7, "shadow": 8},
+    "lift": 0.6,
+    "blaetter": {"base": [448, 8, 64], "shadow": [256, 8, 64], "wings-base": [224, 16, 256], "wings-mask": [224, 16, 256]}
+  },
+  "carryall": {
+    "name": "carryall",
+    "ziel": "graphics/entity/carryall",
+    "symbol": ["graphics/icons/carryall.png"],
+    "art": "flieger",
+    "ursprung": "Rumpfmitte (Greifklauen ~0,6 Kacheln darunter, dort hängt der Ernter)",
+    "grundflaeche": [1.0, 3.9],
+    "kacheln": {"base": 9, "shadow": 10},
+    "lift": 0.6,
+    "blaetter": {"base": [576, 8, 64], "shadow": [320, 8, 64], "wings-base": [288, 16, 256], "wings-mask": [288, 16, 256]}
+  }
+}

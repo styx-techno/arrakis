@@ -4,6 +4,9 @@ Die Fahrzeuggrafiken entstehen aus Skripten: Blender baut das Modell aus einfach
 setzt die Bilder zu Spritesheets zusammen. Es braucht kein Blender-Programm, nur Python 3.11 (bpy 4.x) oder 3.13 (bpy 5.x) mit den Modulen `bpy`
 (Blender als Python-Modul, `pip install bpy`) und `pillow`.
 
+**Fertige 3D-Modelle** (aus Blender, einem anderen Programm oder einem lokalen KI-Modell) rendert das Paket
+`uebergabe/` in alle Blätter der Fahrzeuge: siehe `uebergabe/ANLEITUNG.md`.
+
 `szene.py` enthält, was alle Modelle teilen: Materialien, Grundformen (`box`, `cyl`, `slab`), Licht, Kamera und das
 Rendern je Modus. Ein Modellskript ruft `szene.start(...)`, baut seine Teile und ruft `szene.render(...)`.
 

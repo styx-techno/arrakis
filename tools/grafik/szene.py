@@ -16,15 +16,19 @@ MASK_PREFIXES = ()
 # die Teile in WING_PARTS, z. B. Raupenketten), "rumpf" (ohne Flügel; sie werfen aber Schatten) oder "fluegel" (nur die Flügel,
 # Rumpf als Aussparung, halbe Auflösung, FLAP_FRAMES Bilder je Richtung). Siehe fluegel_vorbereiten().
 TEIL = "alles"
+STIL = 1
 FLAP_FRAMES = 4
 WING_PARTS = []
 PIVOTS = []
 
 
-def start(name, frame_tiles, mask_prefixes):
+def start(name, frame_tiles, mask_prefixes, stil=1):
     """Liest OUT_DIR MODUS [richtungen] aus sys.argv und legt eine leere Szene mit dem Wurzelobjekt an.
-    frame_tiles: Bildbreite in Kacheln je Modus (Schlüssel vorschau, shadow, sonst default)."""
-    global scene, root, MODE, DIRS, OUT, PX_PER_TILE, FRAME_TILES, MASK_PREFIXES, TEIL
+    frame_tiles: Bildbreite in Kacheln je Modus (Schlüssel vorschau, shadow, sonst default).
+    stil 2 (Grafik 2, docs/plan-grafik-2.md): Materialien mit Kantenabrieb, Schmutz in Fugen, Rost und Mikrorelief
+    (stil2.py), Licht und Kontrast wie Vanilla-Fahrzeuge, doppelt aufgelöst gerendert und verkleinert."""
+    global scene, root, MODE, DIRS, OUT, PX_PER_TILE, FRAME_TILES, MASK_PREFIXES, TEIL, STIL
+    STIL = stil
     OUT = sys.argv[1]
     MODE = sys.argv[2] if len(sys.argv) > 2 else "vorschau"
     DIRS = int(sys.argv[3]) if len(sys.argv) > 3 else 8
@@ -46,7 +50,10 @@ def col(sockets, name):
     return next(x for x in sockets if x.name == name and x.type == "RGBA")
 
 
-def mat(name, color, rough=0.6, metal=0.0, weather=True):
+def mat(name, color, rough=0.6, metal=0.0, weather=True, **stil2_args):
+    if STIL == 2:
+        import stil2
+        return stil2.mat(name, color, rough, metal, weather, **stil2_args)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
@@ -253,6 +260,9 @@ def render(lift=0.0, frames=0, pose=None, icon_frame=0):
         white.use_nodes = True
         white.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1, 1, 1, 1)
         white.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.8
+        if STIL == 2:
+            import stil2
+            white = stil2.maskenlack()
         for o in parts:
             if o.name.startswith(MASK_PREFIXES):
                 o.data.materials.clear()
@@ -271,6 +281,9 @@ def render(lift=0.0, frames=0, pose=None, icon_frame=0):
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.9, 0.8, 0.65, 1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
     scene.world = world
+    if STIL == 2:
+        import stil2
+        stil2.licht(scene, sun, world)
 
     # Kamera: orthografisch, 45 Grad über dem Boden. Sie steht im Süden (+Y) und schaut nach Norden (-Y ist oben im
     # Bild). Der Bodenpunkt unter der Fahrzeugmitte liegt in der Bildmitte, das Sprite braucht also kein shift.
@@ -296,18 +309,31 @@ def render(lift=0.0, frames=0, pose=None, icon_frame=0):
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
+    ss = 1
+    if STIL == 2:
+        import stil2
+        ss = stil2.renderqualitaet(scene, MODE)
+        scene.render.resolution_x *= ss
+        scene.render.resolution_y *= ss
+
+    def shot(path):
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        if ss > 1:
+            stil2.verkleinern(path, ss)
 
     if frames:
         steps = [icon_frame] if MODE == "icon" else range(frames)
         for i in steps:
             pose(i)
             root.rotation_euler = (0, 0, -2 * math.pi * 5 / 8 if MODE == "icon" else 0)
-            scene.render.filepath = os.path.join(OUT, f"{MODE}-{i:02d}.png")
-            bpy.ops.render.render(write_still=True)
+            shot(os.path.join(OUT, f"{MODE}-{i:02d}.png"))
         print("fertig", MODE, len(steps))
         return
 
     turns = [5] if MODE == "icon" else range(DIRS)
+    if os.environ.get("ARRAKIS_NUR"):      # Proben: nur diese Richtungen, z. B. ARRAKIS_NUR=1,3,6
+        turns = [int(x) for x in os.environ["ARRAKIS_NUR"].split(",")]
     flaps = FLAP_FRAMES if (TEIL in ("fluegel", "anim", "schlag") and pose and MODE != "icon") else 0
     for i in turns:
         # Richtung i: 0 = Norden, im Uhrzeigersinn (Factorio-Reihenfolge der 64 Richtungen)
@@ -316,9 +342,7 @@ def render(lift=0.0, frames=0, pose=None, icon_frame=0):
             # Flügelschlag: Bilder einer Richtung hintereinander (RotatedAnimation), Datei <modus>-<rr>-<f>.png
             for f in range(flaps):
                 pose(f)
-                scene.render.filepath = os.path.join(OUT, f"{MODE}-{i:02d}-{f}.png")
-                bpy.ops.render.render(write_still=True)
+                shot(os.path.join(OUT, f"{MODE}-{i:02d}-{f}.png"))
             continue
-        scene.render.filepath = os.path.join(OUT, f"{MODE}-{i:02d}.png")
-        bpy.ops.render.render(write_still=True)
+        shot(os.path.join(OUT, f"{MODE}-{i:02d}.png"))
     print("fertig", MODE, len(turns))
