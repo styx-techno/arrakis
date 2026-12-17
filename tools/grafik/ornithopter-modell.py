@@ -1,97 +1,92 @@
-# Ornithopter, Grafik 2 (docs/plan-grafik-2.md): frisches Design in der Stimmung der Wüstenfilme, eigene Formen.
-# Insektenhafter Schwingenflieger: runde Glaskanzel mit Rippenrahmen vorne, gedrungener Mittelteil mit den
-# Flügelwurzeln und zwei Triebwerksgondeln, gegliederter Hinterleib, zwei Paar lange Flügel aus Adern und
-# halbdurchsichtiger Membran, Landebeine und Greifklauen für den Ernter.
+# Ornithopter, Grafik 2 (docs/plan-grafik-2.md), Probe 2 nach Max' Merkmalen O1–O4: kantiger, nüchterner Rumpf (O1),
+# lange gerade Flügel, zwei hintereinander an jeder Seite (O2), Kufen und eine Kanzel mit flachen Scheiben (O3),
+# dunkles Militärgrau-Braun (O4). Eigene Formen. Bauteile in flieger.py und stil2.py.
 # Aufruf: python ornithopter-modell.py ROH_DIR MODUS [richtungen] [teil]  (Python mit dem Modul bpy, pip install bpy)
 # MODUS wie beim Ernter (szene.py). Der Rumpf sitzt mit seiner Mitte im Ursprung: Das ist der Rumpfpunkt des
 # Spider-Fahrzeugs (prototypes/ornithopter.lua). Den Abstand des Schattens zur Flughöhe setzt das Spiel selbst; das
-# Schattenbild entsteht deshalb nur knapp über dem Boden (LIFT), damit Beine und Klauen nicht im Boden stecken.
+# Schattenbild entsteht deshalb nur knapp über dem Boden (LIFT), damit Kufen und Klauen nicht im Boden stecken.
 # Namen, an denen etwas hängt: wing/spar/rib/stripe<paar><seite> und hinge<paar><seite> (Flügelschlag, szene.py),
-# tip<seite> (Positionslicht am vorderen Paar), stripe* (Farbmaske).
+# tip<seite> (Positionslicht am vorderen Paar), stripe* (Farbmaske). Greifklauen 0,6 Kacheln unter der Rumpfmitte
+# (scripts/flyer.lua IMAGE_OFFSET).
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy
 import szene
-from szene import mat, box, cyl, prism
-from stil2 import nieten, rohr, flansch, streifen
-from flieger import ell, fluegel
+from szene import mat, box, cyl
+from stil2 import nieten, rohr, flansch, gitter, streifen, profil, keil, tafel
+from flieger import gerader_fluegel
 
 LIFT = 0.6
-# Spannweite gut 4,4 Kacheln; mit der V-Form ragen die Flügelspitzen gut 3 Kacheln aus der Mitte: Rumpf 7, Schatten 8.
 szene.start("ornithopter", {"vorschau": 7, "shadow": 8, "default": 7}, ("stripe",), stil=2)
 R = math.radians
 
-HULL = mat("hull", (0.3, 0.26, 0.2), 0.5, 0.35, wear=0.9, rust=0.3, dirt=1.2, panels=0.6)   # sandgraues Metall
-HULL2 = mat("hull2", (0.15, 0.14, 0.125), 0.5, 0.5, wear=1.0, rust=0.45)                     # Rahmen, Gelenke
-IRON = mat("iron", (0.24, 0.235, 0.23), 0.35, 0.85, wear=0.7, rust=0.35, bare=True)
-DARK = mat("dark", (0.05, 0.045, 0.04), 0.7, 0.4, wear=0.4)
-RUST = mat("rust", (0.34, 0.17, 0.08), 0.5, 0.4, rust=0.7)
-VEIN = mat("vein", (0.13, 0.12, 0.105), 0.45, 0.6, wear=0.8, rust=0.2, sand=0.5)
-MEMBRANE = mat("membrane", (0.42, 0.36, 0.26), 0.3, 0.0, False)
-_b = MEMBRANE.node_tree.nodes["Principled BSDF"]
-_b.inputs["Alpha"].default_value = 0.38
-GLASS = mat("glass", (0.04, 0.07, 0.08), 0.04, 0.5, False)
+HULL = mat("hull", (0.11, 0.1, 0.088), 0.55, 0.45, wear=1.0, rust=0.4, dirt=1.2, sand=0.35, panels=0.9)
+HULL2 = mat("hull2", (0.07, 0.066, 0.06), 0.55, 0.5, wear=1.0, rust=0.5)
+IRON = mat("iron", (0.22, 0.215, 0.21), 0.35, 0.85, wear=0.7, rust=0.45, bare=True)
+DARK = mat("dark", (0.035, 0.032, 0.03), 0.7, 0.4, wear=0.4)
+RUST = mat("rust", (0.3, 0.14, 0.06), 0.5, 0.4, rust=0.8)
+FRAME = mat("frame", (0.09, 0.085, 0.078), 0.45, 0.6, wear=0.9, rust=0.4, sand=0.6)
+PANEL = mat("panel", (0.3, 0.28, 0.24), 0.4, 0.1, False)
+PANEL.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.5
+GLASS = mat("glass", (0.03, 0.05, 0.055), 0.04, 0.5, False)
 GLOW = mat("glow", (1.0, 0.7, 0.35), 0.3, 0.0, False, emission=(1.0, 0.6, 0.25, 4.0))
 LAMP = mat("lamp", (1.0, 0.9, 0.6), 0.3, 0.0, False, emission=(1.0, 0.85, 0.55, 5.0))
 HAZARD = streifen("hazard", breite=0.05)
 
+# Maße in Kacheln. Vorne = -Y. Rumpf ~3 lang, 0,64 breit.
+# --- Rumpf: Kanzel mit flachen Scheiben, kantiger Mittelteil, Ausleger ---------------------------------------------------
+# Seitenprofil (y, z) des ganzen Rumpfs; die Schultern fallen nach außen ab (keil)
+PROF_IN = [(-1.45, -0.05), (-1.4, 0.08), (-1.0, 0.36), (0.55, 0.36), (0.75, 0.2), (1.55, 0.12), (1.55, 0.0),
+           (0.7, -0.12), (0.45, -0.24), (-0.9, -0.24)]
+PROF_OUT = [(-1.35, -0.04), (-1.3, 0.06), (-0.95, 0.26), (0.5, 0.26), (0.7, 0.12), (1.5, 0.07), (1.5, 0.02),
+            (0.65, -0.08), (0.42, -0.18), (-0.85, -0.18)]
+keil("bodyl", PROF_IN, PROF_OUT, 0.0, -0.32, HULL, 0.02)
+keil("bodyr", PROF_IN, PROF_OUT, 0.0, 0.32, HULL, 0.02)
+# Kanzel: flache Scheiben in der Schräge vorne und seitlich
+tafel("windscreen", (-1.36, 0.1), (-1.03, 0.34), 0.4, 0.0, GLASS, 0.012, 0.0)
+for sx in (-1, 1):
+    tafel(f"windscreen{sx}", (-1.33, 0.1), (-1.04, 0.32), 0.14, sx * 0.24, GLASS, 0.012, 0.0)
+    box(f"sidewin{sx}", (0.012, 0.42, 0.13), (sx * 0.305, -0.75, 0.17), GLASS, 0.0)
+    box(f"sidewinbar{sx}", (0.016, 0.02, 0.14), (sx * 0.31, -0.75, 0.17), FRAME, 0.0)
+for k in range(2):
+    tafel(f"screenbar{k}", (-1.36, 0.1), (-1.03, 0.34), 0.018, -0.17 + k * 0.34, FRAME, 0.02, 0.0)
+# Rückenteil: Wartungsklappen, Lüftung, Antennen
+gitter("spinegrill", (0.3, 0.4, 0.02), (0, 0.05, 0.37), 6, DARK, IRON)
+flansch("hatch", (0, -0.5, 0.37), 0.09, HULL2, "z", 6, IRON)
+nieten("spineriv", (-0.25, -0.9, 0.365), (-0.25, 0.5, 0.365), 12, IRON, 0.012)
+nieten("spineriv2", (0.25, -0.9, 0.365), (0.25, 0.5, 0.365), 12, IRON, 0.012)
+cyl("antenna", 0.008, 0.35, (0.12, 0.4, 0.53), IRON, verts=6)
+cyl("antenna2", 0.008, 0.22, (-0.12, 0.45, 0.47), IRON, verts=6)
+# Leitwerk am Ausleger
+box("tailfin", (0.03, 0.32, 0.3), (0, 1.38, 0.26), HULL2, 0.008)
+box("tailplane", (0.75, 0.2, 0.025), (0, 1.42, 0.1), HULL2, 0.006)
+cyl("taillight", 0.025, 0.03, (0, 1.56, 0.06), GLOW, rot=(R(90), 0, 0), verts=10)
+# Triebwerke: zwei kantige Gondeln unter dem hinteren Rumpf
+for sx in (-1, 1):
+    profil(f"engine{sx}", [(0.05, -0.32), (0.1, -0.18), (0.75, -0.16), (0.8, -0.3)], sx * 0.18, sx * 0.4, HULL2, 0.015)
+    box(f"intake{sx}", (0.18, 0.02, 0.1), (sx * 0.29, 0.06, -0.25), DARK, 0.0)
+    box(f"exhaust{sx}", (0.16, 0.02, 0.09), (sx * 0.29, 0.79, -0.24), GLOW, 0.0)
+# Flügelwurzeln: zwei kantige Pylone je Seite (vorne, hinten)
+for sx in (-1, 1):
+    for py in (-0.55, 0.2):
+        box(f"pylon{sx}{py}", (0.16, 0.3, 0.12), (sx * 0.38, py, 0.24), HULL2, 0.015)
+        nieten(f"pylonriv{sx}{py}", (sx * 0.38, py - 0.12, 0.305), (sx * 0.38, py + 0.12, 0.305), 4, IRON, 0.011)
+# Lampen
+box("noselamp", (0.16, 0.02, 0.035), (0, -1.43, 0.0), LAMP, 0.0)
 
-# Maße in Kacheln. Vorne = -Y. Rumpf 3,1 lang.
-# --- Kanzel: runde Glasblase mit Rippenrahmen ----------------------------------------------------------------------------
-ell("cockpitshell", (0.34, 0.42, 0.26), (0, -1.05, 0.02), HULL)
-ell("canopy", (0.29, 0.36, 0.24), (0, -1.12, 0.08), GLASS)
-for k in range(5):
-    a = R(-60 + k * 30)
-    cyl(f"canopyrib{k}", 0.29, 0.018, (0, -1.12, 0.08), HULL2, rot=(R(90), 0, a), verts=32)
-cyl("canopyring", 0.31, 0.025, (0, -0.92, 0.04), HULL2, rot=(R(90), 0, 0), verts=32)
-ell("chin", (0.22, 0.25, 0.12), (0, -1.15, -0.15), HULL2)
-box("chinlamp", (0.12, 0.02, 0.04), (0, -1.39, -0.14), LAMP, 0.0)
-# --- Mittelteil (Thorax) mit Flügelwurzeln -------------------------------------------------------------------------------
-ell("thorax", (0.42, 0.62, 0.3), (0, -0.25, 0.05), HULL)
-ell("thoraxtop", (0.25, 0.5, 0.12), (0, -0.25, 0.3), HULL2)
-for sx in (-1, 1):
-    ell(f"wingroot{sx}", (0.16, 0.5, 0.12), (sx * 0.36, -0.2, 0.22), HULL2)
-nieten("spinerivet", (0, -0.65, 0.41), (0, 0.15, 0.41), 9, IRON, 0.014)
-for sx in (-1, 1):
-    nieten(f"flankriv{sx}", (sx * 0.4, -0.65, 0.05), (sx * 0.4, 0.2, 0.05), 8, IRON, 0.013, "x" if sx > 0 else "-x")
-flansch("hatch", (0, 0.0, 0.405), 0.09, HULL, "z", 6, IRON)
-# --- Triebwerksgondeln seitlich unter den Flügelwurzeln ------------------------------------------------------------------
-for sx in (-1, 1):
-    ell(f"nacelle{sx}", (0.13, 0.42, 0.13), (sx * 0.5, 0.05, -0.12), HULL)
-    cyl(f"intake{sx}", 0.1, 0.04, (sx * 0.5, -0.36, -0.12), DARK, rot=(R(90), 0, 0), verts=16)
-    cyl(f"intakering{sx}", 0.115, 0.03, (sx * 0.5, -0.34, -0.12), IRON, rot=(R(90), 0, 0), verts=16)
-    cyl(f"exhaust{sx}", 0.08, 0.04, (sx * 0.5, 0.46, -0.12), GLOW, rot=(R(90), 0, 0), verts=16)
-    cyl(f"exhaustring{sx}", 0.095, 0.05, (sx * 0.5, 0.44, -0.12), RUST, rot=(R(90), 0, 0), verts=16)
-    for yy in (-0.15, 0.2):
-        cyl(f"nacband{sx}{yy}", 0.135, 0.025, (sx * 0.5, yy, -0.12), HULL2, rot=(R(90), 0, 0), verts=16)
-    rohr(f"fuelline{sx}", [(sx * 0.25, 0.15, 0.15), (sx * 0.4, 0.25, 0.02), (sx * 0.5, 0.3, -0.02)], 0.02, RUST)
-# --- Hinterleib: gegliedert, verjüngt, mit Leitwerk ------------------------------------------------------------------------
-for k in range(4):
-    y = 0.42 + k * 0.27
-    s = 1.0 - k * 0.17
-    ell(f"abdomen{k}", (0.2 * s, 0.17, 0.15 * s), (0, y, 0.0), HULL if k % 2 == 0 else HULL2)
-    cyl(f"abdoring{k}", 0.2 * s + 0.01, 0.025, (0, y + 0.14, 0.0), IRON, rot=(R(90), 0, 0), verts=20)
-for sx in (-1, 1):
-    prism(f"fin{sx}", [(0, 0), (0.3, 0.12), (0.3, 0.25), (0, 0.22)], -0.012, 0.012, HULL2,
-          (sx * 0.06, 1.25, 0.05), (0, sx * R(-60), 0), 0.004)
-cyl("taillight", 0.03, 0.03, (0, 1.36, 0.06), GLOW, rot=(R(90), 0, 0), verts=10)
-cyl("antenna", 0.008, 0.35, (0.08, 0.1, 0.55), IRON, verts=6)
-
-# --- Flügel: zwei Paare, Adern (Holm, Längs- und Queradern) mit halbdurchsichtiger Membran ---------------------------------
-ROOT_X = 0.42
-for pair, (y, span, chord, sweep) in enumerate(((-0.45, 2.2, 0.48, -0.3), (-0.02, 1.95, 0.42, 0.25))):
+# --- Flügel: zwei lange gerade Flügel hintereinander an jeder Seite --------------------------------------------------------
+ROOT_X = 0.44
+for pair, (y, span, chord) in enumerate(((-0.55, 2.2, 0.34), (0.2, 2.0, 0.3))):
     for sx in (-1, 1):
-        tx, ty = fluegel(pair, sx, y, span, chord, sweep, 0.24, ROOT_X, MEMBRANE, VEIN, HULL2, IRON)
+        tx, _ = gerader_fluegel(pair, sx, y, span, chord, 0.24, ROOT_X, PANEL, FRAME, HULL2, IRON)
         if pair == 0:
-            box(f"tip{sx}", (0.05, 0.05, 0.035), (sx * (ROOT_X + tx * math.cos(R(7))), y + ty, 0.24 + tx * math.sin(R(7))),
+            box(f"tip{sx}", (0.05, 0.05, 0.035), (sx * (ROOT_X + tx * math.cos(R(4))), y, 0.24 + tx * math.sin(R(4))),
                 GLOW, 0.0)
 
-# --- Landebeine (eingeklappt) und Greifklauen für den Ernter ---------------------------------------------------------------
+# --- Kufen (O3) und Greifklauen für den Ernter -------------------------------------------------------------------------------
 for sx in (-1, 1):
-    for sy, yy in ((-1, -0.55), (1, 0.15)):
-        rohr(f"leg{sx}{sy}", [(sx * 0.3, yy, -0.12), (sx * 0.55, yy + sy * 0.12, -0.22), (sx * 0.5, yy + sy * 0.2, -0.45)],
-             0.022, HULL2)
-        cyl(f"foot{sx}{sy}", 0.05, 0.03, (sx * 0.5, yy + sy * 0.2, -0.47), IRON, verts=10)
+    rohr(f"skid{sx}", [(sx * 0.42, -1.15, -0.38), (sx * 0.42, -1.05, -0.45), (sx * 0.42, 0.75, -0.45)], 0.025, IRON, False)
+    for sy in (-0.85, 0.45):
+        rohr(f"skidstrut{sx}{sy}", [(sx * 0.25, sy, -0.2), (sx * 0.42, sy, -0.45)], 0.02, FRAME, False)
 for sy in (-1, 1):
     box(f"claw{sy}", (0.7, 0.06, 0.06), (0, -0.25 + sy * 0.35, -0.32), IRON, 0.01)
     box(f"clawstripe{sy}", (0.45, 0.065, 0.065), (0, -0.25 + sy * 0.35, -0.32), HAZARD, 0.008)

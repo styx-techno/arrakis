@@ -59,6 +59,17 @@ shifts und Anlenkpunkte (Klauen, Lastbild) bleiben, damit Prototypen und Tests u
 3. Carryall: a) sandfarben wie in der Probe · b) dunkel wie bisher (besser vom Ornithopter zu unterscheiden)
 4. Spielerfarbe: a) schmale Bänder und Flügelspitzen wie in der Probe · b) mehr Fläche
 
+## Probe 2 (Max 17.12. 09:05: „haben wenig mit denen aus den Filmen und Dune Awakening gemeinsam“, 09:06 „so nah wie
+möglich“)
+
+Alle Merkmale aus der Rückfrage umgesetzt, weiter eigene Modelle: Ernter E1 hoch/kastig, E2 rostbraun/staubig,
+E3 zwei Förderbänder vorne bis zum Boden, E4 Hebegerüst mit vier Ösen; Ornithopter O1 kantiger Rumpf, O2 je Seite zwei
+lange gerade Flügel hintereinander (`flieger.gerader_fluegel`), O3 Kufen und flache Scheiben, O4 dunkles Grau-Braun;
+Carryall C1 flacher Tragrahmen, C2 Gondel mit Flügel an jeder Ecke, C3 dunkel, kein Glas.
+Bild: `/mnt/project-files/grafik/grafik-2/probe-2.jpg`.
+**Achtung Einbau:** Der höhere Ernter braucht 7 Kacheln Bildbreite (448 px statt 384): `prototypes/harvester.lua`,
+`harvester-mk2.lua` und das Lastbild in `prototypes/ornithopter.lua` (cut-Größe) anpassen.
+
 ## Stand
 
 - 17.12.: Vergleich mit Vanilla, `stil2.py`, Technik-Probe am alten Ernter, dann frische Designs für Ernter,

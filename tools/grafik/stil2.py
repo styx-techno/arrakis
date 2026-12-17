@@ -9,6 +9,7 @@
 # - Gerendert in doppelter Auflösung und verkleinert (scharfe Kanten, keine Treppen), leicht nachgeschärft.
 import math
 import bpy
+import bmesh
 import szene
 
 
@@ -148,7 +149,7 @@ def mat(name, color, rough=0.6, metal=0.0, weather=True, wear=1.0, rust=0.5, dir
     sepn = N.new("ShaderNodeSeparateXYZ")
     N.link(geo.outputs["Normal"], sepn.inputs["Vector"])
     up = N.maprange(sepn.outputs["Z"], 0.55, 1.0)
-    n5 = N.new("ShaderNodeTexNoise", Scale=24.0 * scale, Detail=8.0, Roughness=0.7)
+    n5 = N.new("ShaderNodeTexNoise", Scale=9.0 * scale, Detail=3.0, Roughness=0.5)
     N.link(co, n5.inputs["Vector"])
     sandfac = N.math("MULTIPLY", up, N.maprange(n5.outputs["Fac"], 0.5, 0.72, 0.0, 0.8))
     sepp = N.new("ShaderNodeSeparateXYZ")
@@ -337,3 +338,55 @@ def gitter(name, size, loc, n, material, frame_mat=None, rot=(0, 0, 0)):
         y = -sy / 2 + (k + 0.5) * sy / n
         szene.box(f"{name}{k}", (sx, sy / n * 0.55, sz), (loc[0], loc[1] + y, loc[2] + sz * 0.3), material, 0.004,
                   rot=(math.radians(30), 0, 0))
+
+
+def profil(name, pts, x0, x1, material, bevel=0.03):
+    """Seitenprofil pts = [(y, z), ...] von x0 bis x1 quer ausgezogen (Rumpf, Raupen, Turm)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x0, y, z)) for y, z in pts]
+    hi = [bm.verts.new((x1, y, z)) for y, z in pts]
+    bm.faces.new(lo)
+    bm.faces.new(list(reversed(hi)))
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], hi[i], hi[j], lo[j]))
+    # Normalen nach außen (der Kantenabrieb braucht sie)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    szene.scene.collection.objects.link(o)
+    return szene.finish(o, material, bevel)
+
+
+def keil(name, innen, aussen, x0, x1, material, bevel=0.03):
+    """Wie profil, aber mit zwei verschiedenen Profilen innen (x0) und außen (x1) gleicher Punktzahl: Schultern und
+    Flanken werden schräg (Seitenpanzer, die nach außen abfallen)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x0, y, z)) for y, z in innen]
+    hi = [bm.verts.new((x1, y, z)) for y, z in aussen]
+    bm.faces.new(lo)
+    bm.faces.new(list(reversed(hi)))
+    n = len(innen)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], hi[i], hi[j], lo[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    szene.scene.collection.objects.link(o)
+    return szene.finish(o, material, bevel)
+
+
+def tafel(name, p0, p1, breite, x, material, dicke=0.03, bevel=0.008, seite=1):
+    """Platte auf einer Fläche zwischen den Profilpunkten p0 und p1 (y, z), bei x, quer breite, nach außen dicke."""
+    (y0, z0), (y1, z1) = p0, p1
+    ln = math.hypot(y1 - y0, z1 - z0)
+    ang = math.atan2(z1 - z0, y1 - y0)
+    ny, nz = -math.sin(ang) * seite, math.cos(ang) * seite
+    c = ((y0 + y1) / 2 + ny * dicke / 2, (z0 + z1) / 2 + nz * dicke / 2)
+    return szene.box(name, (breite, ln, dicke), (x, c[0], c[1]), material, bevel, rot=(ang, 0, 0))

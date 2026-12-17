@@ -62,3 +62,34 @@ def fluegel(pair, sx, y, span, chord, sweep, z, root_x, membrane, vein, mask, hi
     prism(f"stripe{pair}{sx}", poly(s0), -0.007 * k, 0.007 * k, mask, loc, rot, 0.0)
     cyl(f"hinge{pair}{sx}", 0.085 * k, 0.2 * k, loc, hinge_mat, rot=(R(90), 0, 0), verts=14)
     return span * 0.97 * k, sweep * 0.97 * k
+
+
+def gerader_fluegel(pair, sx, y, span, chord, z, root_x, panel, frame, mask, hinge_mat, k=1.0, felder=8, taper=0.8,
+                    anstellung=4):
+    """Langer gerader Flügel (Probe 2, Merkmal O2): Rahmen aus Vorder- und Hinterholm, Querrippen, Felder aus
+    halbdurchsichtigem Bespann, leicht verjüngt. Gibt die Lage der Spitze (x, y) relativ zur Wurzel zurück."""
+    rot = (0, sx * R(-anstellung), 0)
+    loc = (sx * root_x * k, y * k, z * k)
+
+    def c(t):
+        return chord * (1 - (1 - taper) * t)
+
+    def poly(pts):
+        pts = [(sx * x * k, yy * k) for x, yy in pts]
+        return list(reversed(pts)) if sx < 0 else pts
+
+    outline = [(0, -c(0) / 2), (span, -c(1) / 2), (span + 0.06, 0), (span, c(1) / 2), (0, c(0) / 2)]
+    prism(f"wing{pair}{sx}", poly(outline), -0.004 * k, 0.004 * k, panel, loc, rot, 0.0)
+    for side, nm in ((-1, "spar"), (1, "rib")):
+        pts = [(0, side * c(0) / 2), (span, side * c(1) / 2), (span, side * (c(1) / 2 - 0.035)), (0, side * (c(0) / 2 - 0.035))]
+        prism(f"{nm}{pair}{sx}h", poly(pts), -0.02 * k, 0.02 * k, frame, loc, rot, 0.003)
+    for q in range(1, felder):
+        t = q / felder
+        x = span * t
+        pts = [(x - 0.012, -c(t) / 2), (x + 0.012, -c(t) / 2), (x + 0.012, c(t) / 2), (x - 0.012, c(t) / 2)]
+        prism(f"rib{pair}{sx}q{q}", poly(pts), -0.012 * k, 0.012 * k, frame, loc, rot, 0.0)
+    t0, t1 = 0.82, 0.96
+    s0 = [(span * t0, -c(t0) / 2), (span * t1, -c(t1) / 2), (span * t1, c(t1) / 2), (span * t0, c(t0) / 2)]
+    prism(f"stripe{pair}{sx}", poly(s0), -0.008 * k, 0.008 * k, mask, loc, rot, 0.0)
+    cyl(f"hinge{pair}{sx}", 0.07 * k, 0.24 * k, loc, hinge_mat, rot=(R(90), 0, 0), verts=14)
+    return span * k, 0.0
