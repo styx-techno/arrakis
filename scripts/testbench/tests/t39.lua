@@ -9,6 +9,8 @@
 -- 30 000 LP (Panzerung, Heilung), der Wurm biss; ein Tod ist deshalb keine Bedingung. Lauf 79fb227 (alter Aufbau, Kiste vor einer kurzen Insel): Der Wurm kam pünktlich zum Biss erst
 -- 1,5 s vorher in Reichweite und blieb ohne Schaden; enraged_at_target trat dort ohne Beschuss am Ziel auf (Engine-Angriff),
 -- die Zustände stehen deshalb nur als Messung da.
+-- 0.16.3 (Max: Heilung auf ein Achtel, 300 statt 2 400 LP/s): Jetzt muss der Wurm vor 0 sterben (killed) und 2 bis 4
+-- Zähne fallen lassen; 27 Geschütze schaffen netto etwa 2 600 LP/s.
 -- Gemeinsame Helfer: scripts/testbench/gemeinsam_fleet.lua (T23-Fläche, Force arrakis-t23).
 
 local common = require("scripts.testbench.gemeinsam_fleet")
@@ -120,12 +122,12 @@ function t39.s1_watch(run, tb, d)
   worms_lib.TOOTH_FACTOR = s.factor
   check(failed, s.seen == true, "kein Wurm erschienen (Phase " .. tostring(hunt.phase) .. ", ohne " .. tostring(hunt.no_worm) .. ")")
   local damage = s.hp_min and (s.hp_max - s.hp_min) or 0
-  check(failed, hunt.outcome == "killed" or hunt.outcome == "bitten", "Ergebnis " .. tostring(hunt.outcome))
+  check(failed, hunt.outcome == "killed", "Ergebnis " .. tostring(hunt.outcome) .. " statt killed")
   check(failed, s.dive == nil, "vor dem Ergebnis abgetaucht: " .. tostring(s.dive))
   check(failed, s.angry <= 3, "wütend in " .. s.angry .. " von " .. s.samples .. " Takten")
   check(failed, s.max_swerve <= SWERVE, "zum Fels abgebogen: Kopf " .. tb.num(s.max_swerve) .. " Kacheln südlich der Spur")
   check(failed, damage >= 1000, "Geschütze trafen kaum: " .. tb.num(damage, 0) .. " Schaden")
-  if hunt.outcome == "killed" then check(failed, teeth >= 2 and teeth <= 4, teeth .. " Wurmzähne") end
+  check(failed, teeth >= 2 and teeth <= 4, teeth .. " Wurmzähne")
   local states = {}
   for name, n in pairs(s.states or {}) do states[#states + 1] = name .. " " .. n end
   table.sort(states)

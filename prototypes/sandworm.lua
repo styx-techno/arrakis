@@ -21,6 +21,11 @@ local SEGMENTS = 12
 local SPEED = 3.5 / 60
 local PATROL_SPEED = 1 / 60
 local ENRAGED_TICKS = 60
+-- Heilung (0.16.3, T34/T39): Vanilla heilt der kleine Demolisher 40 LP je Tick (2 400 LP/s), der mittlere 130 (7 800 LP/s;
+-- V23 space-age/prototypes/entity/enemies.lua:6500–6501). Ein Geschütz mit Uranmunition schafft nach 50 % Panzerung nur
+-- etwa 110 LP/s (Lauf 457b1bb: 27 Geschütze, netto −540 LP/s), unter 22 Geschützen heilte der kleine Wurm schneller.
+-- Ein Achtel: klein 300 LP/s, groß 975 LP/s; Lebenspunkte bleiben.
+local HEAL_FACTOR = 1 / 8
 
 -- Lauter und weiter hörbar (0.8.4, T22 am 28.10.2026: „dürfte früher oder mehr zu hören sein“). Den kleinen Demolisher
 -- hört man am Kopf nur auf halbe Normalweite (V23 space-age/prototypes/entity/enemies.lua:549–557,
@@ -179,6 +184,7 @@ local function build(base, name, order)
   head.enraged_speed = SPEED
   head.patrolling_speed = PATROL_SPEED
   head.enraged_duration = ENRAGED_TICKS
+  head.healing_per_tick = (source.healing_per_tick or 0) * HEAL_FACTOR
   -- Kein Blick und kein Revier: Das Skript führt ihn (Plan 4.6, 4.7); Erdspalten gibt es nicht.
   head.vision_distance = 0
   head.territory_radius = 1

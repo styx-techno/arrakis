@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.16.3
+Date: 2026-12-17
+  Balancing:
+    - Sandwurm heilt nur noch ein Achtel so schnell (klein 300 statt 2 400 LP/s, groß 975 statt 7 800 LP/s), Lebenspunkte bleiben. Bisher heilte der kleine Wurm schneller, als 20 Geschütze mit Uranmunition Schaden machten, und Wurmzähne gab es praktisch nie.
+  Locale:
+    - Tipps und Tricks „Arrakis“ und „Wurmzeichen“: Objekt-Links stehen ohne den Namen dahinter, Factorio 2.1 zeigt den Namen im Link schon selbst (vorher „[Objekt: Spice-Ernter] Spice-Ernter“).
+  Modding:
+    - Prüfstand T39 verlangt jetzt, dass der Wurm vor 0 stirbt und 2–4 Zähne fallen lässt. tools/check/checks.lua prüft healing_per_tick beider Würmer.
+---------------------------------------------------------------------------------------------------
 Version: 0.16.2
 Date: 2026-11-01
   Changes:
