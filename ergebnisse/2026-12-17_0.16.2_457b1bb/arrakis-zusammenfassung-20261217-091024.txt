@@ -1,0 +1,2 @@
+SUMMARY arrakis-test-20261217-091024.txt | Tests 1 | bestanden 1 | FEHLER 0 | abgebrochen 0 | ohne ENDE 0
+T39 | Wurm unter Beschuss 0.16.2 | bestanden | 40.7 s | OK 1 FEHLER 0 FRAGE 0
