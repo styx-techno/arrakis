@@ -10,12 +10,16 @@ from szene import mat, box, cyl, slab, prism
 
 LIFT = 0.6
 # Spannweite gut 4,4 Kacheln; mit der V-Form ragen die Flügelspitzen gut 3 Kacheln aus der Mitte: Rumpf 7, Schatten 8 Kacheln.
-szene.start("ornithopter", {"vorschau": 7, "shadow": 8, "default": 7}, ("stripe",))
+szene.start("ornithopter", {"vorschau": 7, "shadow": 8, "default": 7}, ("stripe",), stil=2)
+from stil2 import nieten, rohr, flansch, streifen
 
-BODY = mat("body", (0.30, 0.27, 0.22), 0.6, 0.35)        # sandgraues Metall
-BODY2 = mat("body2", (0.17, 0.155, 0.135), 0.6, 0.4)     # dunklere Rahmen und Gelenke
-WING = mat("wing", (0.40, 0.36, 0.29), 0.55, 0.3)        # Flügelflächen, heller
-STEEL = mat("steel", (0.06, 0.06, 0.06), 0.5, 0.5)
+BODY = mat("body", (0.30, 0.27, 0.22), 0.5, 0.35, rust=0.35, panels=0.45)   # sandgraues Metall
+BODY2 = mat("body2", (0.17, 0.155, 0.135), 0.5, 0.5, rust=0.45)              # dunklere Rahmen und Gelenke
+WING = mat("wing", (0.40, 0.36, 0.29), 0.45, 0.3, wear=0.6, rust=0.15)   # Flügelflächen, heller
+STEEL = mat("steel", (0.28, 0.28, 0.29), 0.35, 0.85, wear=0.6, rust=0.25, bare=True)
+FRAME = mat("frame", (0.34, 0.19, 0.10), 0.45, 0.65, rust=0.6)
+DARK = mat("dark", (0.05, 0.045, 0.04), 0.7, 0.4, wear=0.4)
+HAZARD = streifen("hazard", breite=0.06)
 GLASS = mat("glass", (0.05, 0.09, 0.10), 0.08, 0.3, False)
 GLOW = mat("glow", (1.0, 0.7, 0.35), 0.3, 0.0, False)
 GLOW.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1.0, 0.6, 0.25, 1)
@@ -71,5 +75,21 @@ for sy in (-1, 1):
 # Positionslichter an den Flügelspitzen
 for sx in (-1, 1):
     box(f"tip{sx}", (0.06, 0.06, 0.04), (sx * (ROOT_X + 2.2), -0.7, 0.5), GLOW, 0.0)
+
+# Kleinteile (Grafik 2): Nietreihen, Kanzelstreben, Ansaugringe und Leitungen der Triebwerke, Antenne, Warnfarbe
+for sx in (-1, 1):
+    nieten(f"cabriv{sx}", (sx * 0.33, -0.85, 0.3), (sx * 0.33, 0.3, 0.3), 10, STEEL, 0.014)
+    nieten(f"boomriv{sx}", (sx * 0.13, 0.5, 0.15), (sx * 0.13, 1.35, 0.15), 7, STEEL, 0.012)
+    cyl(f"intake{sx}", 0.14, 0.06, (sx * 0.5, -0.2, -0.05), FRAME, rot=(math.pi / 2, 0, 0), verts=16)
+    cyl(f"intakein{sx}", 0.1, 0.07, (sx * 0.5, -0.2, -0.05), DARK, rot=(math.pi / 2, 0, 0), verts=16)
+    for yy in (0.0, 0.3):
+        cyl(f"engband{sx}{yy}", 0.14, 0.03, (sx * 0.5, yy, -0.05), FRAME, rot=(math.pi / 2, 0, 0), verts=16)
+    rohr(f"engpipe{sx}", [(sx * 0.3, 0.1, 0.2), (sx * 0.42, 0.2, 0.12), (sx * 0.5, 0.3, 0.08)], 0.025, FRAME)
+    box(f"canopystrut{sx}", (0.02, 0.75, 0.02), (sx * 0.15, -0.88, 0.37), DARK, 0.0, rot=(math.radians(8), 0, 0))
+box("canopystrutc", (0.02, 0.6, 0.02), (0, -0.85, 0.425), DARK, 0.0)
+for sy in (-1, 1):
+    box(f"clawstripe{sy}", (0.5, 0.065, 0.065), (0, -0.25 + sy * 0.35, -0.32), HAZARD, 0.008)
+cyl("antenna", 0.01, 0.4, (0.05, 0.2, 0.62), STEEL, verts=6)
+box("hatch", (0.2, 0.25, 0.02), (0, 0.1, 0.43), BODY2, 0.006)
 
 szene.render(lift=LIFT, pose=szene.fluegel_vorbereiten())
